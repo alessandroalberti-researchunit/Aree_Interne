@@ -1,0 +1,34 @@
+Didascalie dello screencast della dashboard Aree Interne, versione v2.
+I tempi sono indicativi (circa un secondo di scarto) e contati dall'inizio del video.
+
+
+SCENA 1, Panoramica nazionale
+
+[0:00] La dashboard si apre sull'Italia: i perimetri delle aree SNAI colorati per stato di finanziamento, gli indicatori di sintesi in alto e i grafici nella colonna a sinistra.
+
+SCENA 2, Dalla regione all'area
+
+[0:06] Il filtro Regione porta l'analisi sull'Emilia-Romagna: la mappa si restringe e il pannello a destra elenca le aree della regione.
+[0:09] Il filtro Status isola le aree finanziate nel ciclo 2021 2027.
+[0:11] Un clic su un'area nel pannello apre i suoi comuni sulla mappa.
+
+SCENA 3, Ricerca di un comune e accessibilità
+
+[0:18] Il comando Azzera riporta la vista all'Italia. La ricerca per comune trova l'area a cui appartiene: qui Fanano.
+[0:34] Il comune si apre nel pannello di destra con popolazione, superficie, distanza dal polo più vicino, classe ISTAT e indicatori di accessibilità ai servizi.
+
+SCENA 4, Navigazione a ritroso
+
+[0:39] La freccia in alto a sinistra del pannello riporta all'area.
+
+SCENA 5, Livello Sistemi Locali del Lavoro
+
+[0:45] Il livello SLL 2021 aggiunge i Sistemi Locali del Lavoro, con filtro per classe di specializzazione produttiva e legenda.
+
+SCENA 6, Tabella delle aree
+
+[1:08] La tabella in basso elenca tutte le aree con regione, comuni, popolazione, classificazione e stato.
+
+SCENA 7, Tema chiaro e note metodologiche
+
+[1:14] Il tema chiaro, poi le note metodologiche con fonti, elaborazioni e limiti dei dati.
