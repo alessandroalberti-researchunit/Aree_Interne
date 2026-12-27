@@ -38,6 +38,8 @@ def load_sheet_totale():
     df = pd.read_excel(EXCEL_08, sheet_name="Elenco Aree 21-27 TOTALE",
                        header=None, skiprows=2, names=COLS, dtype=str)
     df = df.drop(columns=["_drop"])
+    # Alcuni codici sono salvati come numeri, senza lo zero iniziale (es. 69006 Bomba)
+    df["pro_com_t"] = df["pro_com_t"].str.strip().str.zfill(6)
     for c in ("area_snai","snai_2020"):
         df[c] = df[c].str.strip()
     df["pop_2020"] = pd.to_numeric(df["pop_2020"], errors="coerce")
@@ -51,6 +53,8 @@ def load_sheet_no():
     df = raw.iloc[hdr:].copy().reset_index(drop=True)
     df.columns = COLS
     df = df.drop(columns=["_drop"])
+    # Alcuni codici sono salvati come numeri, senza lo zero iniziale (es. 69006 Bomba)
+    df["pro_com_t"] = df["pro_com_t"].str.strip().str.zfill(6)
     for c in ("area_snai","snai_2020"):
         df[c] = df[c].str.strip()
     df["pop_2020"] = pd.to_numeric(df["pop_2020"], errors="coerce")
@@ -239,6 +243,8 @@ si_n    = total_n('SI')
 conf_n  = total_n('CONF')
 no_n    = total_n('NO')
 known_n = si_n + conf_n + no_n
+n_1420  = sum(a['n'] for a in AREE_BASE if a['status'] == '1420')
+tot_n   = known_n + n_1420
 
 # ── Generate AREE JS array ─────────────────────────────────────────────────────
 def jv(v):
@@ -571,7 +577,7 @@ HTML = r"""<!DOCTYPE html>
   <button type="button" onclick="document.getElementById('infoModal').showModal()" aria-label="Note metodologiche"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg><span class="txt">Note metodologiche</span></button>
 </header>
 <div class="status-strip">
-  <div class="totals"><span><strong>128</strong> aree totali</span><span><strong>KPI_KNOWN_N+</strong> comuni SNAI</span></div>
+  <div class="totals"><span><strong>128</strong> aree totali</span><span><strong>KPI_TOT_N</strong> comuni SNAI</span></div>
   <div class="status-keys" id="statusKeys" role="group" aria-label="Legenda e filtro per stato">
     <button type="button" class="status-key" data-status="SI" aria-pressed="false" title="Filtra: finanziate 21-27"><span class="sw" style="--c:var(--st-si)"></span><span><strong>43</strong> finanziate 21-27</span></button>
     <button type="button" class="status-key" data-status="CONF" aria-pressed="false" title="Filtra: confermate 14-20"><span class="sw" style="--c:var(--st-conf)"></span><span><strong>67</strong> confermate 14-20</span></button>
@@ -659,7 +665,7 @@ HTML = r"""<!DOCTYPE html>
     <ul>
       <li><strong>DPCoe — Dipartimento per le Politiche di Coesione</strong>: fogli Excel ufficiali con l'elenco comuni per ciclo SNAI
         <ul>
-          <li><code>08_elenco-aree-comuni.xlsx</code>: 1.880 comuni delle aree SI, CONF e NO (ciclo 21-27)</li>
+          <li><code>08_elenco-aree-comuni.xlsx</code>: KPI_KNOWN_N comuni delle aree SI, CONF e NO (ciclo 21-27)</li>
           <li><code>elenco_aree_snai_14-20-e-21-27.xlsx</code>: 85 comuni delle 5 aree solo ciclo 14-20</li>
         </ul>
       </li>
@@ -678,7 +684,7 @@ HTML = r"""<!DOCTYPE html>
     <ul>
       <li>Layout a 3 colonne: sidebar sinistra (grafici + contesto ISTAT), mappa centrale con barra filtri, pannello destro dinamico</li>
       <li>Navigazione gerarchica: <strong>Italia → Regione → Area → Comuni</strong>. Il pannello destro si aggiorna a ogni livello; al click su un'area la mappa zooma e sovrappone i confini dei singoli comuni</li>
-      <li>Filtri: regione, status ciclo SNAI, nome area, nome comune (ricerca nei 1.880 comuni indicizzati)</li>
+      <li>Filtri: regione, status ciclo SNAI, nome area, nome comune (ricerca nei KPI_KNOWN_N comuni indicizzati)</li>
       <li>Dati embedded: GeoJSON aree (645 KB) + GeoJSON comuni (1.845 KB) + metadati comuni (~75 KB) — nessuna dipendenza server, file HTML unico</li>
     </ul>
 
@@ -1047,7 +1053,7 @@ function showLegend() {
       <div class="legend-item">${statusSwatch('SI')}<span>Finanziate 21-27 <span class="cnt">(43 aree, KPI_SI_N comuni)</span></span></div>
       <div class="legend-item">${statusSwatch('CONF')}<span>Confermate 14-20 <span class="cnt">(67 aree, KPI_CONF_N comuni)</span></span></div>
       <div class="legend-item">${statusSwatch('NO')}<span>Non finanziate 21-27 <span class="cnt">(13 aree, KPI_NO_N comuni)</span></span></div>
-      <div class="legend-item">${statusSwatch('1420')}<span>Solo ciclo 14-20, non confermate <span class="cnt">(5 aree)</span></span></div>
+      <div class="legend-item">${statusSwatch('1420')}<span>Solo ciclo 14-20, non confermate <span class="cnt">(5 aree, KPI_1420_N comuni)</span></span></div>
       ${_showSLL ? `<div class="s-section-title">Sistemi Locali del Lavoro 2021 (515)</div>` + Object.entries(SLL_CLASS_LABELS).map(([k,v]) => `<div class="legend-item"><span class="sw" style="--c:var(${sllVar(k)})"></span><span><strong>${k}</strong> ${v}</span></div>`).join('') : ''}
       <p class="note">Perimetri esatti da confini comunali ISTAT.<br>Fonti: DPCoe, ISTAT Mappa AI 2020, confini comunali openpolis/geojson-italy.</p>
     </div>`;
@@ -1408,7 +1414,9 @@ HTML = HTML.replace('SNAI_GEOJSON_PLACEHOLDER', geojson_str)
 HTML = HTML.replace('COMUNI_GEO_PLACEHOLDER',   comuni_geojson_str)
 HTML = HTML.replace('SLL_GEOJSON_PLACEHOLDER',  sll_geojson_str)
 HTML = HTML.replace('ACC_DATA_PLACEHOLDER',     acc_json_str)
-HTML = HTML.replace('KPI_KNOWN_N+', fmt_n(known_n) + '+')
+HTML = HTML.replace('KPI_TOT_N',   fmt_n(tot_n))
+HTML = HTML.replace('KPI_1420_N',  fmt_n(n_1420))
+HTML = HTML.replace('KPI_KNOWN_N', fmt_n(known_n))
 HTML = HTML.replace('KPI_SI_INT',   str(si_n))
 HTML = HTML.replace('KPI_CONF_INT', str(conf_n))
 HTML = HTML.replace('KPI_NO_INT',   str(no_n))
@@ -1422,7 +1430,7 @@ with open(OUT_HTML, 'w', encoding='utf-8') as f:
 size_kb = os.path.getsize(OUT_HTML) / 1024
 print(f"Dashboard generata: {OUT_HTML}")
 print(f"Dimensione: {size_kb:.0f} KB")
-print(f"Comuni: SI={si_n}, CONF={conf_n}, NO={no_n}, totale noto={known_n}")
+print(f"Comuni: SI={si_n}, CONF={conf_n}, NO={no_n}, solo 14-20={n_1420}, totale={tot_n}")
 print(f"Aree con stats Excel: {len(area_stats)}")
 missing = [a['area'] for a in AREE_BASE if a['area'] not in area_stats and a['status'] != '1420']
 if missing:
