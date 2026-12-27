@@ -23101,7 +23101,10 @@ function toggleTheme() {
   const b = document.getElementById('btnTheme'), t = dark ? 'Tema chiaro' : 'Tema scuro';
   b.innerHTML = `${icon(dark ? 'sun' : 'moon')}<span class="txt">${t}</span>`;
   b.setAttribute('aria-label', 'Passa al ' + t.toLowerCase());
-  tileLayer.setUrl(dark ? TILE_DARK : TILE_LIGHT);
+  // setUrl() da solo ridisegna con lo zoom non arrotondato (es. 5.5) e a mezzi passi
+  // chiede tile di un'altra parte del mondo: il layer va tolto e rimesso.
+  tileLayer.setUrl(dark ? TILE_DARK : TILE_LIGHT, true);
+  tileLayer.remove().addTo(map);
   if (regionLayer) regionLayer.setStyle(regionStyle());
   localStorage.setItem('snai-theme', dark ? 'dark' : 'light');
   buildPolygons(areeFiltrate());
