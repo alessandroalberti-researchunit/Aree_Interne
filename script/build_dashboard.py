@@ -514,6 +514,8 @@ const TEMI = ['mediterraneo','appennino'];
   .leaflet-container .leaflet-control-attribution { background:var(--surface); color:var(--ink2); }
   .leaflet-container .leaflet-control-attribution a { color:var(--accent); }
   .area-fissata .sfondo { pointer-events:none !important; }
+  .nome { position:absolute; left:0; top:0; white-space:nowrap; line-height:1; font-size:12px; font-weight:600; color:var(--ink); -webkit-text-stroke:3.5px var(--surface); paint-order:stroke fill; }
+  .nome.citta { font-size:13px; font-weight:700; }
   .cartellino { display:flex; align-items:center; gap:4px; max-width:260px; padding:2px 2px 2px 12px; background:var(--surface); color:var(--ink); border:1px solid var(--line-strong); border-radius:6px; font-size:.875rem; font-weight:600; }
   .cartellino[hidden] { display:none; }
   .cartellino button { display:grid; place-items:center; flex:none; width:32px; height:32px; background:none; border:0; border-radius:4px; color:var(--ink2); }
@@ -855,6 +857,37 @@ map.on('zoomstart', nascondiEtichetta);
 
 // Area fissata: finche' c'e', si scorrono solo i suoi comuni.
 let _areaSel = null, _comuneSel = null;
+
+// ── NOMI DEI COMUNI ───────────────────────────────────────────────────────────
+// Prima le citta' principali, poi i comuni piu' piccoli zoomando. Con un'area fissata
+// hanno la precedenza i suoi comuni. Un nome che ne coprirebbe un altro non si disegna.
+const NOMI = NOMI_COMUNI_PLACEHOLDER;
+const paneNomi = map.createPane('nomi');
+paneNomi.style.zIndex = 620;
+paneNomi.style.pointerEvents = 'none';
+paneNomi.setAttribute('aria-hidden', 'true');
+const _misura = document.createElement('canvas').getContext('2d');
+function disegnaNomi() {
+  const z = map.getZoom(), vista = map.getBounds().pad(0.15), presi = [];
+  const interni = new Set((COMUNI_BY_AREA[_areaSel] || []).map(c => c.pc));
+  const peso = n => n[0] === _comuneSel ? 0 : interni.has(n[0]) ? 1 : 2;
+  const scelti = NOMI.filter(n => (z >= n[4] || interni.has(n[0])) && vista.contains([n[2], n[3]]));
+  if (_areaSel) scelti.sort((a, b) => peso(a) - peso(b));
+  let html = '';
+  for (const [pc, nome, lat, lng, zmin] of scelti) {
+    const citta = zmin <= 7, p = map.latLngToLayerPoint([lat, lng]);
+    _misura.font = `${citta ? '700 13px' : '600 12px'} 'Titillium Web','Segoe UI',sans-serif`;
+    const w = _misura.measureText(nome).width, x = Math.round(p.x - w / 2), y = Math.round(p.y - 7);
+    const b = [x - 5, y - 3, x + w + 5, y + 17];
+    if (presi.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue;
+    presi.push(b);
+    html += `<div class="nome${citta ? ' citta' : ''} leaflet-zoom-hide" style="transform:translate(${x}px,${y}px)">${nome}</div>`;
+  }
+  paneNomi.innerHTML = html;
+}
+map.on('moveend', disegnaNomi);
+document.fonts.load("600 12px 'Titillium Web'").then(disegnaNomi, disegnaNomi);
+
 const cartellino = L.control({position:'topright'});
 cartellino.onAdd = () => {
   const d = L.DomUtil.create('div', 'cartellino');
@@ -872,6 +905,7 @@ function segnaArea(areaName) {
   d.hidden = !areaName;
   d.firstElementChild.textContent = areaName ? adn(areaName) : '';
   if (snaiLayer) snaiLayer.resetStyle();
+  disegnaNomi();
 }
 // Clic fuori dall'area o sulla x: si torna a scorrere le aree, senza spostare la mappa.
 function deselezionaArea() {
@@ -1229,6 +1263,7 @@ function comuneStyle(f) {
 }
 function segnaComune(pc) {
   _comuneSel = pc;
+  disegnaNomi();
   if (!comuniLayer) return;
   comuniLayer.setStyle(comuneStyle);
   comuniLayer.eachLayer(l => { if (l.feature.properties.procom === pc) l.bringToFront(); });
@@ -1508,6 +1543,36 @@ def filtro_mappa(tema, ink, label, sea, land):
 HTML = HTML.replace('FILTRI_MAPPA_PLACEHOLDER', '\n'.join([
     filtro_mappa('mediterraneo', '#0B1B4D', '#5A6EA8', '#BCD8FF', '#F9FBFF'),
     filtro_mappa('appennino',    '#08301C', '#4F7A62', '#A9E0EE', '#F5FBEA')]))
+
+# ── Nomi dei comuni sulla mappa: [codice, nome, lat, lng, zoom minimo] ─────────
+# Il punto e' il centro del territorio comunale (non il municipio). Ordine = precedenza.
+from shapely.geometry import shape
+from shapely.ops import polylabel
+CAPOLUOGHI_REGIONE = {'Aosta', 'Torino', 'Milano', 'Trento', 'Bolzano', 'Venezia', 'Trieste', 'Genova', 'Bologna', 'Firenze', 'Perugia',
+                      'Ancona', 'Roma', "L'Aquila", 'Campobasso', 'Napoli', 'Bari', 'Potenza', 'Catanzaro', 'Palermo', 'Cagliari'}
+_istat = pd.read_excel(EXCEL_MAPPA, sheet_name='DATI', header=2, dtype=str).iloc[:, [0, 6, 7, 9]].dropna()
+_istat.columns = ['pc', 'nome', 'capoluogo', 'pop']
+_istat['pc'] = _istat['pc'].str.zfill(6)
+_istat['nome'] = _istat['nome'].str.split('/').str[0].str.strip()
+_per_codice = {x.pc: x for x in _istat.itertuples()}
+_per_nome = {x.nome: x for x in _istat.itertuples()}
+with open(R('DATA', 'comuni_italia.geojson'), encoding='utf-8') as f:
+    _confini = json.load(f)['features']
+_righe = []
+for f in _confini:
+    pc, nome = f['properties']['com_istat_code'], f['properties']['name']
+    x = _per_codice.get(pc) or _per_nome.get(nome)  # comuni passati ad altra provincia: stesso nome
+    nome, pop, capo = (x.nome, int(x.pop), x.capoluogo == '1') if x else (nome, 0, False)
+    regione = capo and nome in CAPOLUOGHI_REGIONE
+    zmin = (0 if regione or pop >= 250000 else 7 if capo or pop >= 100000 else 7.5 if pop >= 50000 else
+            8.5 if pop >= 20000 else 9.5 if pop >= 8000 else 10 if pop >= 3000 else 10.5)
+    g = shape(f['geometry'])
+    g = max(getattr(g, 'geoms', [g]), key=lambda p: p.area).simplify(.002)
+    c = polylabel(g, .003) if g.is_valid else g.representative_point()
+    _righe.append((zmin, -pop, pc, nome, round(c.y, 3), round(c.x, 3)))
+NOMI = [[pc, nome, lat, lng, zmin] for zmin, _, pc, nome, lat, lng in sorted(_righe)]
+print(f'Nomi sulla mappa: {len(NOMI)}')
+HTML = HTML.replace('NOMI_COMUNI_PLACEHOLDER', json.dumps(NOMI, ensure_ascii=False, separators=(',', ':')))
 
 # ── Librerie incorporate (Leaflet 1.9.4, Chart.js 4.4.0 in assets/vendor) ──────
 for segnaposto, nome in (('LEAFLET_CSS', 'leaflet.css'), ('LEAFLET_JS', 'leaflet.js'), ('CHART_JS', 'chart.umd.min.js')):
