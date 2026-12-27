@@ -869,13 +869,13 @@ paneNomi.setAttribute('aria-hidden', 'true');
 const _misura = document.createElement('canvas').getContext('2d');
 function disegnaNomi() {
   const z = map.getZoom(), vista = map.getBounds().pad(0.15), presi = [];
-  const interni = new Set((COMUNI_BY_AREA[_areaSel] || []).map(c => c.pc));
+  const interni = new Set((z >= 9 && COMUNI_BY_AREA[_areaSel] || []).map(c => c.pc));
   const peso = n => n[0] === _comuneSel ? 0 : interni.has(n[0]) ? 1 : 2;
   const scelti = NOMI.filter(n => (z >= n[4] || interni.has(n[0])) && vista.contains([n[2], n[3]]));
   if (_areaSel) scelti.sort((a, b) => peso(a) - peso(b));
   let html = '';
   for (const [pc, nome, lat, lng, zmin] of scelti) {
-    const citta = zmin <= 7, p = map.latLngToLayerPoint([lat, lng]);
+    const citta = zmin <= 9, p = map.latLngToLayerPoint([lat, lng]);
     _misura.font = `${citta ? '700 13px' : '600 12px'} 'Titillium Web','Segoe UI',sans-serif`;
     const w = _misura.measureText(nome).width, x = Math.round(p.x - w / 2), y = Math.round(p.y - 7);
     const b = [x - 5, y - 3, x + w + 5, y + 17];
@@ -1564,8 +1564,8 @@ for f in _confini:
     x = _per_codice.get(pc) or _per_nome.get(nome)  # comuni passati ad altra provincia: stesso nome
     nome, pop, capo = (x.nome, int(x.pop), x.capoluogo == '1') if x else (nome, 0, False)
     regione = capo and nome in CAPOLUOGHI_REGIONE
-    zmin = (0 if regione or pop >= 250000 else 7 if capo or pop >= 100000 else 7.5 if pop >= 50000 else
-            8.5 if pop >= 20000 else 9.5 if pop >= 8000 else 10 if pop >= 3000 else 10.5)
+    zmin = (0 if pop >= 500000 else 7.5 if regione else 9 if capo else 10 if pop >= 50000 else
+            10.5 if pop >= 20000 else 11 if pop >= 8000 else 11.5 if pop >= 3000 else 12)
     g = shape(f['geometry'])
     g = max(getattr(g, 'geoms', [g]), key=lambda p: p.area).simplify(.002)
     c = polylabel(g, .003) if g.is_valid else g.representative_point()
