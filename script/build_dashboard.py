@@ -14,6 +14,7 @@ COMUNI_GEOJSON_PATH = R('geo', 'comuni-snai-perimetri.geojson')
 SLL_GEOJSON_PATH    = R('geo', 'sll-perimetri.geojson')
 ACC_JSON_PATH       = R('DATA', 'accessibility_data.json')
 EXCEL_08            = R('DATA', '08_elenco-aree-comuni.xlsx')
+EXCEL_72            = R('DATA', 'elenco_aree_snai_14-20-e-21-27.xlsx')
 EXCEL_MAPPA         = R('DATA', 'mappa-ai-2020-elenco-classificazione-comuni.xlsx')
 OUT_HTML            = R('dashboard-aree-interne.html')
 
@@ -60,7 +61,19 @@ def load_sheet_no():
     df["pop_2020"] = pd.to_numeric(df["pop_2020"], errors="coerce")
     return df[df["pro_com_t"].notna() & df["pro_com_t"].str.match(r"^\d{6}$")].copy()
 
-df_all = pd.concat([load_sheet_totale(), load_sheet_no()], ignore_index=True)
+AREE_SOLO_1420 = ['Alta Valtellina', 'Val Bormida', 'Val di Lanzo', "Val d'Ossola", 'Valli Grana e Maira']
+
+def load_sheet_1420():
+    COLS = ["pro_com_t","comune","regione","provincia","pop_2020","macro_ai_2020","snai_2020","_prov","area_snai","_km2"]
+    df = pd.read_excel(EXCEL_72, sheet_name="Comuni 72 Aree SNAI 14-20",
+                       header=None, skiprows=2, names=COLS, dtype=str)
+    for c in ("area_snai","snai_2020"):
+        df[c] = df[c].str.strip()
+    df["pro_com_t"] = df["pro_com_t"].str.strip().str.zfill(6)
+    df["pop_2020"] = pd.to_numeric(df["pop_2020"], errors="coerce")
+    return df[df["area_snai"].isin(AREE_SOLO_1420)].drop(columns=["_prov","_km2"])
+
+df_all = pd.concat([load_sheet_totale(), load_sheet_no(), load_sheet_1420()], ignore_index=True)
 
 # ── Extra per-comune data: superficie km², tempi di percorrenza ────────────────
 _mappa = pd.read_excel(EXCEL_MAPPA, sheet_name="DATI", header=2, dtype=str)
@@ -243,7 +256,7 @@ si_n    = total_n('SI')
 conf_n  = total_n('CONF')
 no_n    = total_n('NO')
 known_n = si_n + conf_n + no_n
-n_1420  = sum(a['n'] for a in AREE_BASE if a['status'] == '1420')
+n_1420  = total_n('1420')
 tot_n   = known_n + n_1420
 
 # ── Generate AREE JS array ─────────────────────────────────────────────────────
@@ -684,7 +697,7 @@ HTML = r"""<!DOCTYPE html>
     <ul>
       <li>Layout a 3 colonne: sidebar sinistra (grafici + contesto ISTAT), mappa centrale con barra filtri, pannello destro dinamico</li>
       <li>Navigazione gerarchica: <strong>Italia → Regione → Area → Comuni</strong>. Il pannello destro si aggiorna a ogni livello; al click su un'area la mappa zooma e sovrappone i confini dei singoli comuni</li>
-      <li>Filtri: regione, status ciclo SNAI, nome area, nome comune (ricerca nei KPI_KNOWN_N comuni indicizzati)</li>
+      <li>Filtri: regione, status ciclo SNAI, nome area, nome comune (ricerca nei KPI_TOT_N comuni indicizzati)</li>
       <li>Dati embedded: GeoJSON aree (645 KB) + GeoJSON comuni (1.845 KB) + metadati comuni (~75 KB) — nessuna dipendenza server, file HTML unico</li>
     </ul>
 
