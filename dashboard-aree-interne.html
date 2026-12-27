@@ -881,17 +881,17 @@ svg.leaflet-image-layer.leaflet-interactive path {
   .leaflet-bar a:hover { background:var(--sunken); color:var(--ink); }
   .leaflet-container .leaflet-control-attribution { background:var(--surface); color:var(--ink2); }
   .leaflet-container .leaflet-control-attribution a { color:var(--accent); }
-  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background:var(--surface); color:var(--ink); box-shadow:var(--shadow); }
-  .leaflet-popup-content-wrapper { border-radius:8px; }
-  .leaflet-popup-content { font-size:.875rem; margin:13px 15px; }
-  .leaflet-container a.leaflet-popup-close-button { color:var(--ink2); top:5px; right:5px; }
+  .area-fissata .sfondo { pointer-events:none !important; }
+  .cartellino { display:flex; align-items:center; gap:4px; max-width:260px; padding:2px 2px 2px 12px; background:var(--surface); color:var(--ink); border:1px solid var(--line-strong); border-radius:6px; font-size:.875rem; font-weight:600; }
+  .cartellino[hidden] { display:none; }
+  .cartellino button { display:grid; place-items:center; flex:none; width:32px; height:32px; background:none; border:0; border-radius:4px; color:var(--ink2); }
+  .cartellino button:hover { background:var(--sunken); color:var(--ink); }
   .comune-tooltip { background:var(--surface); border:1px solid var(--line-strong); border-radius:6px; color:var(--ink); font-family:inherit; padding:8px 11px; box-shadow:var(--shadow); }
   .comune-tooltip::before { display:none; }
-  .ct-name, .popup-title { font-size:.9375rem; font-weight:700; margin-bottom:4px; padding-right:14px; }
-  .ct-row, .popup-row { display:flex; justify-content:space-between; gap:16px; font-size:.8125rem; color:var(--ink2); line-height:1.6; }
-  .ct-row span:last-child, .popup-row span:last-child { color:var(--ink); font-weight:600; }
-  .popup-row .badge { color:var(--ink); }
-  .popup-snai { font-size:.8125rem; color:var(--ink2); margin-top:7px; padding-top:7px; border-top:1px solid var(--line); }
+  .ct-name { font-size:.9375rem; font-weight:700; margin-bottom:4px; padding-right:14px; }
+  .ct-row { display:flex; justify-content:space-between; gap:16px; font-size:.8125rem; color:var(--ink2); line-height:1.6; }
+  .ct-row > span:last-child { color:var(--ink); font-weight:600; }
+  .ct-row .badge { color:var(--ink); }
 
   /* Note metodologiche */
   dialog { margin:auto; width:min(760px,92vw); max-height:86dvh; overflow-y:auto; border:0; border-radius:10px; background:var(--surface); color:var(--ink); box-shadow:var(--shadow); }
@@ -1310,7 +1310,7 @@ function normalizeReg(r) {
 // divergere dal valore iniziale.
 let regionLayer = null;
 function regionStyle() {
-  return { color:C('--map-region'), weight:1.8, fillColor:C('--map-region'), fillOpacity:0.04 };
+  return { color:C('--map-region'), weight:1.8, fillColor:C('--map-region'), fillOpacity:0.04, className:'sfondo' };
 }
 
 fetch('https://raw.githubusercontent.com/openpolis/geojson-italy/master/geojson/limits_IT_regions.geojson')
@@ -1320,7 +1320,8 @@ fetch('https://raw.githubusercontent.com/openpolis/geojson-italy/master/geojson/
       style: regionStyle,
       onEachFeature(feat,layer){
         const nome=normalizeReg(feat.properties.reg_name);
-        layer.on('click',()=>{
+        layer.on('click',e=>{
+          L.DomEvent.stopPropagation(e);
           document.getElementById('filtroRegione').value=nome;
           applicaFiltri();
           map.fitBounds(layer.getBounds(),{padding:[40,40]});
@@ -22542,18 +22543,53 @@ let sllLayer    = null;
 let _showSNAI   = true;
 let _showSLL    = false;
 
-function popupHTML(area, status) {
+// Una sola etichetta per aree e comuni: non possono comparirne due insieme.
+const etichetta = L.tooltip({direction:'auto', offset:[14,0], opacity:1, className:'comune-tooltip'});
+function mostraEtichetta(html, e) { etichetta.setContent(html); map.openTooltip(etichetta, e.latlng); }
+function nascondiEtichetta() { map.closeTooltip(etichetta); }
+map.on('zoomstart', nascondiEtichetta);
+
+// Area fissata: finche' c'e', si scorrono solo i suoi comuni.
+let _areaSel = null, _comuneSel = null;
+const cartellino = L.control({position:'topright'});
+cartellino.onAdd = () => {
+  const d = L.DomUtil.create('div', 'cartellino');
+  d.hidden = true;
+  d.innerHTML = `<span></span><button type="button" aria-label="Deseleziona l'area" title="Deseleziona l'area">${icon('close')}</button>`;
+  d.querySelector('button').addEventListener('click', deselezionaArea);
+  L.DomEvent.disableClickPropagation(d);
+  return d;
+};
+cartellino.addTo(map);
+function segnaArea(areaName) {
+  _areaSel = areaName;
+  map.getContainer().classList.toggle('area-fissata', !!areaName);
+  const d = cartellino.getContainer();
+  d.hidden = !areaName;
+  d.firstElementChild.textContent = areaName ? adn(areaName) : '';
+  if (snaiLayer) snaiLayer.resetStyle();
+}
+// Clic fuori dall'area o sulla x: si torna a scorrere le aree, senza spostare la mappa.
+function deselezionaArea() {
+  _navStack = _navStack.filter(c => c.level === 'region');
+  mostraContesto();
+}
+map.on('click', () => { if (_areaSel) deselezionaArea(); });
+
+// Il clic che apre l'area non deve toccare anche il comune che finisce sotto il
+// puntatore: i comuni reagiscono dopo un movimento reale del mouse.
+let _puntatore = null, _fermo = null, _apertaAlle = 0;
+map.getContainer().addEventListener('mousemove', e => {
+  _puntatore = {x:e.clientX, y:e.clientY};
+  if (_fermo && Math.hypot(e.clientX - _fermo.x, e.clientY - _fermo.y) > 4) _fermo = null;
+}, true);
+
+function areaTooltipHTML(area, status) {
   const m = AREA_META[area] || {};
-  const dist = m.snai_dist;
-  let snaiRow = '';
-  if (dist) {
-    snaiRow = `<div class="popup-snai">AI 2020: ${snaiLabel(dist)} (F=Ultra E=Peri D=Inter C=Cin)</div>`;
-  }
-  return `<div class="popup-title">${adn(area)}</div>
-    <div class="popup-row"><span>Regione</span><span>${m.regione||'&mdash;'}</span></div>
-    <div class="popup-row"><span>Comuni</span><span>${m.n!=null?m.n:'&mdash;'}</span></div>
-    <div class="popup-row"><span>Pop. 2020</span><span>${m.pop?m.pop.toLocaleString('it'):'&mdash;'}</span></div>
-    <div class="popup-row"><span>Status</span><span>${statusBadge(status)}</span></div>${snaiRow}`;
+  return `<div class="ct-name">${adn(area)}</div>
+    <div class="ct-row"><span>Stato</span><span>${statusBadge(status)}</span></div>
+    <div class="ct-row"><span>Comuni</span><span>${m.n!=null?m.n:'&mdash;'}</span></div>
+    <div class="ct-row"><span>Pop. 2020</span><span>${m.pop?m.pop.toLocaleString('it'):'&mdash;'}</span></div>`;
 }
 
 // ── SLL LAYER ─────────────────────────────────────────────────────────────────
@@ -22582,7 +22618,7 @@ function buildSLLLayer() {
   sllLayer = L.geoJSON({type:'FeatureCollection', features}, {
     style: f => {
       const c = sllClassColor(f.properties.cod_classe);
-      return {fillColor:c, fillOpacity:0.2, color:c, weight:1.3, dashArray:'4,4', opacity:0.9};
+      return {fillColor:c, fillOpacity:0.2, color:c, weight:1.3, dashArray:'4,4', opacity:0.9, className:'sfondo'};
     },
     onEachFeature(f, layer) {
       const p = f.properties;
@@ -22607,6 +22643,7 @@ function buildSLLLayer() {
     }
   }).addTo(map);
   if (_showSNAI && snaiLayer) snaiLayer.bringToFront();
+  if (comuniLayer) comuniLayer.bringToFront();
   updateSLLLegendCount();
 }
 
@@ -22634,6 +22671,7 @@ function toggleLayerSNAI() {
   setLayerBtn('btnLayerSNAI', _showSNAI);
   if (_showSNAI) {
     buildPolygons(areeFiltrate());
+    if (_navStack.some(c => c.level === 'area')) mostraContesto();
   } else {
     if (snaiLayer) { map.removeLayer(snaiLayer); snaiLayer=null; }
     clearComuniLayer();
@@ -22658,7 +22696,6 @@ function toggleLayerSLL() {
 }
 
 function showSLLDetail(p) {
-  map.closePopup();
   const invest = p.valore_aggiunto ? `${fmt(Math.round(p.valore_aggiunto/1000))} M€` : '—';
   const vaAdd  = p.va_per_addetto  ? `${fmt(p.va_per_addetto,1)} k€`  : '—';
   const retDip = p.retrib_per_dip  ? `${fmt(p.retrib_per_dip,1)} k€`  : '—';
@@ -22751,14 +22788,21 @@ function buildPolygons(aree) {
   snaiLayer = L.geoJSON(filtered, {
     style: f => {
       const st = f.properties.status, c = col[st] || col['1420'];
+      const spenta = _areaSel && f.properties.area !== _areaSel;
       return st === '1420'
-        ? {fillColor:c, fillOpacity:0.45, color:c, weight:1.6, dashArray:'4,3', opacity:1}
-        : {fillColor:c, fillOpacity:0.9, color:edge, weight:0.9, dashArray:null, opacity:1};
+        ? {fillColor:c, fillOpacity:spenta ? 0.2 : 0.45, color:c, weight:1.6, dashArray:'4,3', opacity:1}
+        : {fillColor:c, fillOpacity:spenta ? 0.4 : 0.9, color:edge, weight:0.9, dashArray:null, opacity:1};
     },
     onEachFeature(f, layer) {
-      layer.on('click', () => { showArea(f.properties.area); });
-      layer.on('mouseover', e => { e.target.setStyle({fillOpacity:1,weight:2,color:hov}); e.target.bringToFront(); });
-      layer.on('mouseout', e => { snaiLayer.resetStyle(e.target); });
+      const {area, status} = f.properties;
+      layer.on('click', e => { L.DomEvent.stopPropagation(e); if (area !== _areaSel) showArea(area); });
+      layer.on('dblclick', L.DomEvent.stopPropagation);
+      layer.on('mouseover', e => {
+        if (_areaSel) return;
+        e.target.setStyle({fillOpacity:1,weight:2,color:hov}); e.target.bringToFront();
+      });
+      layer.on('mouseover mousemove', e => { if (!_areaSel) mostraEtichetta(areaTooltipHTML(area, status), e); });
+      layer.on('mouseout', e => { nascondiEtichetta(); if (snaiLayer) snaiLayer.resetStyle(e.target); });
     }
   }).addTo(map);
 }
@@ -22770,15 +22814,17 @@ let _navStack = [];
 
 function clearComuniLayer() {
   if (comuniLayer) { map.removeLayer(comuniLayer); comuniLayer = null; }
+  _comuneSel = null;
+  nascondiEtichetta();
+  segnaArea(null);
 }
 
 function showLegend() {
   _navStack = [];
-  map.closePopup();
   clearComuniLayer();
   document.getElementById('rightPanel').innerHTML = `
     <div class="stats-title">Italia</div>
-    <p class="sub-line">Clicca su un'area per vedere i comuni. Clicca su una regione per filtrare e zoomare.</p>
+    <p class="sub-line">Clicca su un'area per fissarla e scorrere i suoi comuni. Clicca su una regione per filtrare e zoomare.</p>
     <div class="s-section-title">Legenda</div>
     <div class="legend">
       <div class="legend-item">${statusSwatch('SI')}<span>Finanziate 21-27 <span class="cnt">(43 aree, 622 comuni)</span></span></div>
@@ -22791,7 +22837,6 @@ function showLegend() {
 }
 
 function showRegion(aree, reg, fin, q) {
-  map.closePopup();
   clearComuniLayer();
   _navStack = [{level:'region', aree, reg, fin, q}];
   const totalComuni = aree.reduce((s,a)=>(s+(a.n||0)),0);
@@ -22871,14 +22916,24 @@ function accDots(procom) {
 }
 
 function comuneStyle(f) {
-  const cf = CAPOFILA_COMUNE[f.properties.area];
-  if (cf && f.properties.comune === cf) return { fillOpacity:0.75, fillColor:C('--cf'), color:C('--map-comune'), weight:2, opacity:1, dashArray:null };
-  return { fillOpacity:0.02, fillColor:C('--map-comune'), color:C('--map-comune'), weight:0.9, dashArray:'3,4', opacity:0.75 };
+  const cf = CAPOFILA_COMUNE[f.properties.area], isCf = cf && f.properties.comune === cf;
+  const st = isCf
+    ? { fillOpacity:0.75, fillColor:C('--cf'), color:C('--map-comune'), weight:2, opacity:1, dashArray:null }
+    : { fillOpacity:0.02, fillColor:C('--map-edge'), color:C('--map-comune'), weight:0.9, dashArray:'3,4', opacity:0.75 };
+  if (f.properties.procom === _comuneSel) Object.assign(st, {weight:3.5, opacity:1, dashArray:null, fillOpacity:isCf ? 0.95 : 0.6});
+  return st;
+}
+function segnaComune(pc) {
+  _comuneSel = pc;
+  if (!comuniLayer) return;
+  comuniLayer.setStyle(comuneStyle);
+  comuniLayer.eachLayer(l => { if (l.feature.properties.procom === pc) l.bringToFront(); });
 }
 
-function showArea(areaName) {
+// Disegna i comuni dell'area sulla mappa e la fissa. Se e' gia' aperta non tocca la vista.
+function fissaArea(areaName) {
   _vistaIniziale = false;
-  map.closePopup();
+  if (_areaSel === areaName && comuniLayer) { segnaComune(null); comuniLayer.bringToFront(); return; }
   clearComuniLayer();
   const areaFeatures = COMUNI_GEO.features.filter(f => f.properties.area === areaName);
   const cfComune = CAPOFILA_COMUNE[areaName];
@@ -22892,39 +22947,44 @@ function showArea(areaName) {
       onEachFeature(f, layer) {
         const c = comuniMap[f.properties.procom] || {n: f.properties.comune};
         const isCf = cfComune && f.properties.comune === cfComune;
-        layer.bindTooltip(() => comuneTooltipHTML(c, areaName),
-          {sticky:true, opacity:1, className:'comune-tooltip'});
-        layer.on('mouseover', e => {
-          e.target.setStyle(isCf
-            ? {fillOpacity:0.9, weight:3}
-            : {fillOpacity:0.25, weight:2, dashArray:null});
+        const html = comuneTooltipHTML(c, areaName);
+        let sopra = false;
+        layer.on('mouseover mousemove', e => {
+          if (_fermo) return;
+          mostraEtichetta(html, e);
+          if (sopra) return;
+          sopra = true;
+          e.target.setStyle({fillOpacity:isCf ? 0.95 : 0.4, weight:3, opacity:1, dashArray:null});
           e.target.bringToFront();
         });
-        layer.on('mouseout', e => { comuniLayer.resetStyle(e.target); });
+        layer.on('mouseout', e => { sopra = false; nascondiEtichetta(); if (comuniLayer) comuniLayer.resetStyle(e.target); });
+        layer.on('dblclick', L.DomEvent.stopPropagation);
         layer.on('click', e => {
           L.DomEvent.stopPropagation(e);
-          showComuneDetail(c.pc);
+          // il secondo colpo di un doppio clic sull'area non sceglie un comune
+          if (Date.now() - _apertaAlle < 450) return;
+          nascondiEtichetta();
+          if (c.pc !== _comuneSel) showComuneDetail(c.pc);
         });
       }
     }).addTo(map);
-    const bounds = comuniLayer.getBounds();
-    // Il popup richiede spazio sopra l'area: su mappa bassa si omette (i dati sono nel pannello).
-    const alta = map.getSize().y >= 420;
-    map.fitBounds(bounds, alta ? {paddingTopLeft:[40,200], paddingBottomRight:[40,30]} : {padding:[15,15]});
-    const areaStatus = (AREE.find(a => a.area === areaName) || {}).status || '';
-    if (alta) L.popup({closeButton:true, className:'area-popup', maxWidth:230, autoPan:false})
-      .setLatLng(L.latLng(bounds.getNorth(), bounds.getCenter().lng))
-      .setContent(popupHTML(areaName, areaStatus))
-      .openOn(map);
+    _fermo = _puntatore;
+    _apertaAlle = Date.now();
+    segnaArea(areaName);
+    map.fitBounds(comuniLayer.getBounds(), {padding:map.getSize().y >= 420 ? [40,46] : [15,15]});
   }
+}
+
+function showArea(areaName) {
+  fissaArea(areaName);
+  const cfComune = CAPOFILA_COMUNE[areaName];
+  const comuni = COMUNI_BY_AREA[areaName] || [];
 
   const m = AREA_META[areaName] || {};
   const totalPop = comuni.reduce((s,c)=>(s+(c.pop||0)),0);
   const dist = m.snai_dist;
   const cf = CAPOFILA[areaName];
-  const backBtn = _navStack.length > 0
-    ? `<button type="button" class="btn-back" onclick="goBack()">${icon('back')}Indietro</button>`
-    : '';
+  const backBtn = `<button type="button" class="btn-back" onclick="goBack()">${icon('back')}Indietro</button>`;
   const cfHtml = cf
     ? `<div class="capofila-row">Capofila: <span class="capofila-val">${cf}</span></div>`
     : '';
@@ -22948,11 +23008,12 @@ function showArea(areaName) {
       </button>`;
       }).join('')
     : `<div class="note">Dati comuni non disponibili per questa area.</div>`;
-  _navStack.push({level:'area', areaName});
+  _navStack = [..._navStack.filter(c => c.level === 'region'), {level:'area', areaName}];
   document.getElementById('rightPanel').innerHTML = `
     <div class="rp-header">${backBtn}<h3>Area</h3></div>
     <div class="stats-title">${adn(areaName)}</div>
     <div class="status-line">${statusBadge(m.status||'')}</div>
+    <div class="sub-line">${m.regione||''}</div>
     <div class="s-kpi-row">
       <div class="s-kpi"><span class="val">${comuni.length>0?comuni.length:(m.n||'—')}</span><span class="lbl">Comuni</span></div>
       <div class="s-kpi"><span class="val">${totalPop>0?(totalPop/1000).toFixed(0)+'k':m.pop?(m.pop/1000).toFixed(0)+'k':'—'}</span><span class="lbl">Pop. 2020</span></div>
@@ -22970,7 +23031,9 @@ function showComuneDetail(pc) {
     if (found) { c = found; areaName = a; break; }
   }
   if (!c) return;
-  _navStack.push({level:'comune', pc, areaName});
+  if (_areaSel !== areaName) fissaArea(areaName);
+  segnaComune(pc);
+  _navStack = [..._navStack.filter(c => c.level === 'region'), {level:'area', areaName}, {level:'comune', pc, areaName}];
   const backBtn = `<button type="button" class="btn-back" onclick="goBack()">${icon('back')}Indietro</button>`;
   const snaiClass = c.s ? `${c.s}, ${snaiName(c.s)}` : '&mdash;';
   const accSection = accGrid(ACC_DATA.comuni && ACC_DATA.comuni[pc]);
