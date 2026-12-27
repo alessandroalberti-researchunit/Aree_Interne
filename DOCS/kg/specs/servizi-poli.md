@@ -28,6 +28,7 @@ Mostrare, con tre chip spenti all'apertura, i servizi che secondo ISTAT/NUVAP de
 - **D7** I segni compaiono per soglia di zoom, per non coprire la mappa: linee da subito, stazioni da zoom 9, scuole da 10, fermate da 10,5.
 
 - **D8** Un solo gruppo Layer dentro la mappa, in alto a destra, con Aree SNAI, SLL 2021, Ferrovie e Scuole superiori; sotto, la legenda dei servizi. Su telefono due per riga. La barra in alto contiene solo i filtri.
+- **D9** Sotto lo zoom 10 le scuole diventano una mappa di copertura: colorate le zone con una scuola superiore entro 10 km in linea d'aria, sfumando negli ultimi 3 (oltre: 30,7% dei comuni SNAI, 17,2% di tutti i comuni, distanza dal centro del comune). Ritagliata sull'Italia. Le aree SNAI diventano contorni finché la copertura è visibile.
 
 ## Test plan
 1. AREE, COMUNI_BY_AREA, GeoJSON e ACC_DATA identici a prima.

@@ -1070,7 +1070,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       <li><strong>ISTAT — Mappa Aree Interne 2020</strong>: classificazione comune per comune (polo, cintura, intermedio, periferico, ultraperiferico)</li>
       <li><strong>openpolis/geojson-italy</strong>: confini comunali vettoriali (~30 MB, 7.896 comuni italiani)</li>
       <li><strong>OpenStreetMap</strong> (licenza ODbL): tracciati ferroviari non dismessi, stazioni e fermate. Alcune linee possono non avere un servizio passeggeri regolare. Non è indicata la classe Silver richiesta per un polo, perché RFI ha adottato una classificazione diversa</li>
-      <li><strong>Ministero dell'Istruzione</strong> (CC BY 4.0): anagrafe delle scuole 2026/27, statali e paritarie, 7.056 indirizzi di studio di scuola secondaria superiore (esclusi corsi serali e sezioni in carceri e ospedali). 2.993 hanno una posizione, ricavata da OpenStreetMap con codice, indirizzo o nome; le altre sono attribuite al solo comune</li>
+      <li><strong>Ministero dell'Istruzione</strong> (CC BY 4.0): anagrafe delle scuole 2026/27, statali e paritarie, 7.056 indirizzi di studio di scuola secondaria superiore (esclusi corsi serali e sezioni in carceri e ospedali). 2.993 hanno una posizione, ricavata da OpenStreetMap con codice, indirizzo o nome; le altre sono attribuite al solo comune. Da lontano la mappa colora le zone con una scuola superiore entro 10 km in linea d'aria, sfumando negli ultimi 3 km; per le scuole senza posizione la distanza parte dal centro del comune</li>
     </ul>
 
     <h3>Elaborazione dati</h3>
@@ -1338,6 +1338,7 @@ fetch('https://raw.githubusercontent.com/openpolis/geojson-italy/master/geojson/
     // La fetch puo' risolversi dopo il primo disegno delle aree SNAI: senza
     // questo il layer regioni finirebbe sopra, coprendole e intercettandone i clic.
     regionLayer.bringToBack();
+    disegnaCopertura(map.getZoom());
   }).catch(()=>{});
 
 const SNAI_GEO   = {
@@ -22542,6 +22543,7 @@ const ACC_DATA   = {
   }
  }
 };
+let _copertura  = false;
 let snaiLayer   = null;
 let comuniLayer = null;
 let sllLayer    = null;
@@ -22594,7 +22596,7 @@ const TIPI_SCUOLA = ['liceo classico o scientifico', 'altro liceo', 'istituto te
 const _servizi = {ferrovie:false, scuole:false};
 const COL_SCUOLE = '#B0005E', COL_FERROVIE = '#1F2430';
 const ZOOM_STAZIONI = 9, ZOOM_FERMATE = 10.5, ZOOM_SCUOLE = 10;
-for (const [nome, z] of [['ferrovie', 450], ['servizi', 610]]) {
+for (const [nome, z] of [['copertura', 390], ['ferrovie', 450], ['servizi', 610]]) {
   const pane = map.createPane(nome);
   pane.style.zIndex = z;
   pane.style.pointerEvents = 'none';
@@ -22604,6 +22606,51 @@ tela.style.pointerEvents = 'none';
 let lineeFerrovie = null, _punti = [], _etichettaServizio = '';
 const _centri = new Map(NOMI.map(n => [n[0], n]));
 const elencoTipi = t => t.map(i => TIPI_SCUOLA[i]).join(', ');
+
+// Da lontano, al posto dei punti: quanto e' vicina la scuola superiore piu' prossima. Conta la
+// distanza e non il numero di scuole, che ripeterebbe solo la densita' di popolazione.
+const RAGGIO_KM = 10, CELLA = 3;
+const telaCopertura = L.DomUtil.create('canvas', 'leaflet-zoom-hide', map.getPane('copertura'));
+telaCopertura.style.pointerEvents = 'none';
+let _sedi = null, _italia = null;
+function disegnaCopertura(z) {
+  const attiva = _servizi.scuole && z < ZOOM_SCUOLE, t = telaCopertura;
+  t.style.display = attiva ? '' : 'none';
+  if (attiva !== _copertura) {
+    _copertura = attiva;  // le aree restano come contorno, per non coprire i colori
+    if (snaiLayer) snaiLayer.resetStyle();
+  }
+  if (!attiva) return;
+  _sedi ??= SCUOLE.punti.map(p => [p[0], p[1]]).concat(SCUOLE.comuni.filter(c => _centri.has(c[0])).map(c => _centri.get(c[0]).slice(2, 4)));
+  const dim = map.getSize(), w = Math.ceil(dim.x / CELLA), h = Math.ceil(dim.y / CELLA), dist = new Float32Array(w * h).fill(1);
+  for (const [lat, lng] of _sedi) {
+    const p = map.latLngToContainerPoint([lat, lng]), x = p.x / CELLA, y = p.y / CELLA;
+    const R = RAGGIO_KM * 1000 / (40075016.7 * Math.cos(lat * Math.PI / 180) / (256 * 2 ** z)) / CELLA;
+    for (let j = Math.max(0, Math.ceil(y - R)); j <= Math.min(h - 1, y + R); j++)
+      for (let i = Math.max(0, Math.ceil(x - R)); i <= Math.min(w - 1, x + R); i++) {
+        const d = Math.hypot(i - x, j - y) / R;
+        if (d < dist[j * w + i]) dist[j * w + i] = d;
+      }
+  }
+  const griglia = document.createElement('canvas'), [cr, cg, cb] = [1, 3, 5].map(i => parseInt(COL_SCUOLE.slice(i, i + 2), 16));
+  griglia.width = w; griglia.height = h;
+  const gg = griglia.getContext('2d'), img = gg.createImageData(w, h);
+  dist.forEach((d, i) => img.data.set([cr, cg, cb, 130 * Math.min(1, (1 - d) / .3)], i * 4));
+  gg.putImageData(img, 0, 0);
+  L.DomUtil.setPosition(t, map.containerPointToLayerPoint([0, 0]));
+  t.width = dim.x; t.height = dim.y;
+  const g = t.getContext('2d');
+  // Ritaglio sull'Italia, se i confini regionali sono arrivati.
+  if (regionLayer) {
+    _italia ??= regionLayer.getLayers().flatMap(l => l.getLatLngs().flat(l.feature.geometry.type === 'Polygon' ? 0 : 1))
+      .map(a => L.LineUtil.simplify(a.map(q => map.project(q, 10)), 2));
+    const k = 2 ** (z - 10), o = map.getPixelBounds().min;
+    g.beginPath();
+    for (const a of _italia) { a.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q.x * k - o.x, q.y * k - o.y)); g.closePath(); }
+    g.clip();
+  }
+  g.drawImage(griglia, -CELLA / 2, -CELLA / 2, w * CELLA, h * CELLA);
+}
 
 function disegnaServizi() {
   const z = map.getZoom(), dim = map.getSize(), dpr = window.devicePixelRatio || 1;
@@ -22639,6 +22686,7 @@ function disegnaServizi() {
     for (const [lat, lng, nome, tipi] of SCUOLE.punti)
       punto(lat, lng, 0, `<div class="ct-name">${nome}</div>Scuola superiore: ${elencoTipi(tipi)}`, quadro);
   }
+  disegnaCopertura(z);
   if (lineeFerrovie) lineeFerrovie.setStyle({weight:z < 8 ? .8 : 1.6});
   aggiornaChiave(z);
 }
@@ -22662,7 +22710,8 @@ function aggiornaChiave(z) {
     + (z >= ZOOM_STAZIONI ? `<div>${segno(`<circle cx="9" cy="7" r="4" fill="#fff" stroke="${COL_FERROVIE}" stroke-width="2"/>`)}Stazione${z >= ZOOM_FERMATE ? ' (piccola: fermata)' : ''}</div>` : '<p>Avvicinati per vedere le stazioni.</p>');
   if (_servizi.scuole) h += z >= ZOOM_SCUOLE
     ? `<div>${q(COL_SCUOLE, COL_SCUOLE)}Scuola superiore</div><div>${q('#fff', COL_SCUOLE)}Scuole nel comune, posizione non nota</div>`
-    : '<p>Avvicinati per vedere le scuole superiori.</p>';
+    : `<div>${segno(`<rect x="1" y="2" width="16" height="10" fill="${COL_SCUOLE}82" stroke="${COL_SCUOLE}"/>`)}Scuola superiore entro ${RAGGIO_KM} km</div>
+       <div>${segno('<rect x="1" y="2" width="16" height="10" fill="#fff" stroke="#7a86a8"/>')}Zona scoperta</div><p>In linea d'aria. Avvicinati per vedere le scuole.</p>`;
   d.innerHTML = h;
   d.hidden = !h;
 }
@@ -22945,6 +22994,7 @@ function buildPolygons(aree) {
     style: f => {
       const st = f.properties.status, c = col[st] || col['1420'];
       const spenta = _areaSel && f.properties.area !== _areaSel;
+      if (_copertura) return {fillColor:c, fillOpacity:spenta ? 0 : 0.12, color:c, weight:2.2, dashArray:st === '1420' ? '4,3' : null, opacity:spenta ? 0.5 : 1};
       return st === '1420'
         ? {fillColor:c, fillOpacity:spenta ? 0.2 : 0.45, color:c, weight:1.6, dashArray:'4,3', opacity:1}
         : {fillColor:c, fillOpacity:spenta ? 0.4 : 0.9, color:edge, weight:0.9, dashArray:null, opacity:1};
@@ -22955,7 +23005,7 @@ function buildPolygons(aree) {
       layer.on('dblclick', L.DomEvent.stopPropagation);
       layer.on('mouseover', e => {
         if (_areaSel) return;
-        e.target.setStyle({fillOpacity:1,weight:2,color:hov}); e.target.bringToFront();
+        e.target.setStyle({fillOpacity:_copertura ? 0.35 : 1,weight:_copertura ? 3.2 : 2,color:hov}); e.target.bringToFront();
       });
       layer.on('mouseover mousemove', e => { if (!_areaSel) mostraEtichetta(areaTooltipHTML(area, status), e); });
       layer.on('mouseout', e => { nascondiEtichetta(); if (snaiLayer) snaiLayer.resetStyle(e.target); });
