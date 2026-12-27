@@ -42,6 +42,7 @@ rigenerati a ogni build. Servono solo se cambiano i dati MCP a monte:
 
 ```bash
 python script/generate_accessibility_from_mcp.py   # merge DATA/mcp_accessibilita/* -> accessibility_data.json
+python script/generate_servizi.py                  # ferrovie, stazioni, scuole -> DATA/servizi/*.json (spec docs/kg/specs/servizi-poli.md)
 ```
 
 ## Architettura

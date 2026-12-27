@@ -1,0 +1,37 @@
+---
+type: spec
+date: 2026-12-27
+updated: 2026-12-27
+status: active
+version: 0.1.0
+---
+
+# Ferrovie, ospedali e scuole superiori sulla mappa
+
+Approvata il 2026-12-27.
+
+## Obiettivo
+Mostrare, con tre chip spenti all'apertura, i servizi che secondo ISTAT/NUVAP definiscono un polo: secondaria superiore completa (liceo classico o scientifico, più tecnico o professionale), ospedale con DEA almeno di I livello, stazione almeno Silver.
+
+## Fonti
+- Tracciati e stazioni: OpenStreetMap via Overpass, ODbL.
+- Ospedali: Ministero della Salute, rete dell'emergenza ospedaliera al 31/12/2025.
+- Scuole: Ministero dell'Istruzione, anagrafi statali e paritarie (comprese le province autonome), CC BY 4.0.
+
+## Decisioni
+- **D1** I dati preparati stanno in `DATA/servizi/`; li produce `script/generate_servizi.py`, separato dalla build. La build legge solo i file già pronti e resta riproducibile senza rete.
+- **D2** Nessuna posizione inventata: una scuola che non si abbina resta attribuita al solo comune (dato certo della fonte) con un segno vuoto e la dicitura "Posizione nel comune non nota". Aggiornata il 2026-12-27: con i soli punti certi (41% degli indirizzi di studio) comuni dotati di scuole sarebbero sembrati scoperti. I conteggi sono nelle note metodologiche.
+- **D3** Ferrovie: binari `rail`, `narrow_gauge` e `light_rail` (le reti a scartamento ridotto servono molte aree interne) senza binari di servizio; linee dismesse escluse. Escluse stazioni dismesse o a più di 500 m da una linea. Stazioni e fermate senza classe RFI, perché la classe Silver non è più pubblicata.
+- **D4** Ospedali: solo DEA di I e II livello, distinti nel segno. **In attesa**: il sito del Ministero blocca gli accessi automatici, il file XLSX va scaricato a mano. Il chip si aggiunge quando il file è in `DATA/servizi/grezzi/`.
+- **D5** Scuole: solo secondarie superiori, con il tipo nell'etichetta (liceo classico/scientifico, altro liceo, tecnico, professionale, ricavato dal codice scuola). Esclusi corsi serali (nome, oppure ottavo carattere 5 nel codice statale: regola dedotta dai dati) e sezioni in carceri e ospedali. Le sedi con lo stesso punto diventano un solo segno.
+- **D6** I punti non cambiano la selezione di aree e comuni: niente clic, solo etichetta al passaggio, la stessa usata da aree e comuni.
+- **D7** I segni compaiono per soglia di zoom, per non coprire la mappa: linee da subito, stazioni da zoom 9, scuole da 10, fermate da 10,5.
+
+- **D8** I chip stanno dentro la mappa, in alto a destra, con la legenda: la barra dei filtri e l'altezza della mappa restano invariate.
+
+## Test plan
+1. AREE, COMUNI_BY_AREA, GeoJSON e ACC_DATA identici a prima.
+2. Ogni punto cade nel comune dichiarato dalla fonte (tolleranza dichiarata).
+3. Chip accesi e spenti, da soli e insieme, nei due temi, a 1440 e 390 px, senza errori.
+4. La navigazione area/comune (`navtest`) passa anche con i tre chip accesi.
+5. Tempo di disegno dopo uno spostamento sotto 50 ms con tutto acceso.

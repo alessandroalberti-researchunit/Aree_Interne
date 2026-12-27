@@ -515,6 +515,13 @@ const TEMI = ['mediterraneo','appennino'];
   .leaflet-container .leaflet-control-attribution a { color:var(--accent); }
   .area-fissata .sfondo { pointer-events:none !important; }
   .nome { position:absolute; left:0; top:0; white-space:nowrap; line-height:1; font-size:12px; font-weight:600; color:var(--ink); -webkit-text-stroke:3.5px var(--surface); paint-order:stroke fill; }
+  .chiave { background:var(--surface); border:1px solid var(--line-strong); border-radius:6px; padding:8px 11px; font-size:.8125rem; line-height:1.35; color:var(--ink); max-width:270px; }
+  .servizio { width:max-content; max-width:min(240px,40vw); white-space:normal; }
+  .su-servizio .leaflet-tooltip:not(.etichetta) { display:none; }
+  .scelta-servizi { display:flex; }
+  .chiave div { display:flex; align-items:center; gap:8px; }
+  .chiave svg { flex:none; }
+  .chiave p { margin:4px 0 0; color:var(--ink2); }
   .nome.citta { font-size:13px; font-weight:700; }
   .cartellino { display:flex; align-items:center; gap:4px; max-width:260px; padding:2px 2px 2px 12px; background:var(--surface); color:var(--ink); border:1px solid var(--line-strong); border-radius:6px; font-size:.875rem; font-weight:600; }
   .cartellino[hidden] { display:none; }
@@ -699,6 +706,8 @@ FILTRI_MAPPA_PLACEHOLDER
       </li>
       <li><strong>ISTAT — Mappa Aree Interne 2020</strong>: classificazione comune per comune (polo, cintura, intermedio, periferico, ultraperiferico)</li>
       <li><strong>openpolis/geojson-italy</strong>: confini comunali vettoriali (~30 MB, 7.896 comuni italiani)</li>
+      <li><strong>OpenStreetMap</strong> (licenza ODbL): tracciati ferroviari non dismessi, stazioni e fermate. Alcune linee possono non avere un servizio passeggeri regolare. Non è indicata la classe Silver richiesta per un polo, perché RFI ha adottato una classificazione diversa</li>
+      <li><strong>Ministero dell'Istruzione</strong> (CC BY 4.0): anagrafe delle scuole 2026/27, statali e paritarie, SCUOLE_TUTTE indirizzi di studio di scuola secondaria superiore (esclusi corsi serali e sezioni in carceri e ospedali). SCUOLE_POS hanno una posizione, ricavata da OpenStreetMap con codice, indirizzo o nome; le altre sono attribuite al solo comune</li>
     </ul>
 
     <h3>Elaborazione dati</h3>
@@ -850,7 +859,7 @@ let _showSNAI   = true;
 let _showSLL    = false;
 
 // Una sola etichetta per aree e comuni: non possono comparirne due insieme.
-const etichetta = L.tooltip({direction:'auto', offset:[14,0], opacity:1, className:'comune-tooltip'});
+const etichetta = L.tooltip({direction:'auto', offset:[14,0], opacity:1, className:'comune-tooltip etichetta'});
 function mostraEtichetta(html, e) { etichetta.setContent(html); map.openTooltip(etichetta, e.latlng); }
 function nascondiEtichetta() { map.closeTooltip(etichetta); }
 map.on('zoomstart', nascondiEtichetta);
@@ -888,6 +897,123 @@ function disegnaNomi() {
 map.on('moveend', disegnaNomi);
 document.fonts.load("600 12px 'Titillium Web'").then(disegnaNomi, disegnaNomi);
 
+// ── SERVIZI DEI POLI: FERROVIE E SCUOLE SUPERIORI ─────────────────────────────
+// Disegnati sopra le aree senza intercettare il mouse: le etichette si cercano per vicinanza.
+const FERROVIE = FERROVIE_PLACEHOLDER, STAZIONI = STAZIONI_PLACEHOLDER, SCUOLE = SCUOLE_PLACEHOLDER;
+const TIPI_SCUOLA = ['liceo classico o scientifico', 'altro liceo', 'istituto tecnico', 'istituto professionale'];
+const _servizi = {ferrovie:false, scuole:false};
+const COL_SCUOLE = '#B0005E', COL_FERROVIE = '#1F2430';
+const ZOOM_STAZIONI = 9, ZOOM_FERMATE = 10.5, ZOOM_SCUOLE = 10;
+for (const [nome, z] of [['ferrovie', 450], ['servizi', 610]]) {
+  const pane = map.createPane(nome);
+  pane.style.zIndex = z;
+  pane.style.pointerEvents = 'none';
+}
+const tela = L.DomUtil.create('canvas', 'leaflet-zoom-hide', map.getPane('servizi'));
+tela.style.pointerEvents = 'none';
+let lineeFerrovie = null, _punti = [], _etichettaServizio = '';
+const _centri = new Map(NOMI.map(n => [n[0], n]));
+const elencoTipi = t => t.map(i => TIPI_SCUOLA[i]).join(', ');
+
+function disegnaServizi() {
+  const z = map.getZoom(), dim = map.getSize(), dpr = window.devicePixelRatio || 1;
+  _punti = [];
+  L.DomUtil.setPosition(tela, map.containerPointToLayerPoint([0, 0]));
+  tela.width = dim.x * dpr; tela.height = dim.y * dpr;
+  tela.style.width = dim.x + 'px'; tela.style.height = dim.y + 'px';
+  const g = tela.getContext('2d'), vista = map.getBounds().pad(0.05);
+  g.scale(dpr, dpr);
+  const punto = (lat, lng, dy, testo, segno) => {
+    const html = `<div class="servizio">${testo}</div>`;
+    if (!vista.contains([lat, lng])) return;
+    const p = map.latLngToContainerPoint([lat, lng]);
+    g.beginPath(); segno(p.x, p.y + dy); g.fill(); g.stroke();
+    _punti.push([p.x, p.y + dy, html]);
+  };
+  if (_servizi.ferrovie && z >= ZOOM_STAZIONI) {
+    g.fillStyle = '#fff'; g.strokeStyle = COL_FERROVIE; g.lineWidth = 2;
+    for (const [lat, lng, nome, fermata] of STAZIONI) {
+      if (fermata && z < ZOOM_FERMATE) continue;
+      punto(lat, lng, 0, `<div class="ct-name">${nome}</div>${fermata ? 'Fermata ferroviaria' : 'Stazione ferroviaria'}`,
+        (x, y) => g.arc(x, y, fermata ? 2.8 : 4, 0, 7));
+    }
+  }
+  if (_servizi.scuole && z >= ZOOM_SCUOLE) {
+    const quadro = (x, y) => g.rect(x - 4, y - 4, 8, 8);
+    g.fillStyle = '#fff'; g.strokeStyle = COL_SCUOLE; g.lineWidth = 2;
+    for (const [pc, tipi, n] of SCUOLE.comuni) {
+      const c = _centri.get(pc);
+      if (c) punto(c[2], c[3], 17, `<div class="ct-name">${c[1]}</div>${n === 1 ? '1 indirizzo di studio superiore' : n + ' indirizzi di studio superiori'}: ${elencoTipi(tipi)}.<br>Posizione nel comune non nota.`, quadro);
+    }
+    g.fillStyle = COL_SCUOLE; g.strokeStyle = '#fff'; g.lineWidth = 1.5;
+    for (const [lat, lng, nome, tipi] of SCUOLE.punti)
+      punto(lat, lng, 0, `<div class="ct-name">${nome}</div>Scuola superiore: ${elencoTipi(tipi)}`, quadro);
+  }
+  if (lineeFerrovie) lineeFerrovie.setStyle({weight:z < 8 ? .8 : 1.6});
+  aggiornaChiave(z);
+}
+
+const sceltaServizi = L.control({position:'topright'});
+sceltaServizi.onAdd = () => {
+  const d = L.DomUtil.create('div', 'scelta-servizi');
+  d.setAttribute('role', 'group');
+  d.setAttribute('aria-label', 'Servizi che definiscono i poli');
+  d.innerHTML = `<button type="button" class="btn-layer snai-btn" id="btnFerrovie" aria-pressed="false" onclick="toggleServizio('ferrovie')"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Ferrovie</button><button type="button" class="btn-layer sll-btn" id="btnScuole" aria-pressed="false" onclick="toggleServizio('scuole')"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Scuole superiori</button>`;
+  L.DomEvent.disableClickPropagation(d);
+  return d;
+};
+const chiave = L.control({position:'topright'});
+chiave.onAdd = () => { const d = L.DomUtil.create('div', 'chiave'); d.hidden = true; return d; };
+function aggiornaChiave(z) {
+  const d = chiave.getContainer(), segno = s => `<svg width="18" height="14" aria-hidden="true">${s}</svg>`;
+  const q = (dentro, bordo) => segno(`<rect x="5" y="3" width="8" height="8" fill="${dentro}" stroke="${bordo}" stroke-width="2"/>`);
+  let h = '';
+  if (_servizi.ferrovie) h += `<div>${segno(`<path d="M0 7H18" stroke="${COL_FERROVIE}" stroke-width="2"/>`)}Linea ferroviaria</div>`
+    + (z >= ZOOM_STAZIONI ? `<div>${segno(`<circle cx="9" cy="7" r="4" fill="#fff" stroke="${COL_FERROVIE}" stroke-width="2"/>`)}Stazione${z >= ZOOM_FERMATE ? ' (piccola: fermata)' : ''}</div>` : '<p>Avvicinati per vedere le stazioni.</p>');
+  if (_servizi.scuole) h += z >= ZOOM_SCUOLE
+    ? `<div>${q(COL_SCUOLE, COL_SCUOLE)}Scuola superiore</div><div>${q('#fff', COL_SCUOLE)}Scuole nel comune, posizione non nota</div>`
+    : '<p>Avvicinati per vedere le scuole superiori.</p>';
+  d.innerHTML = h;
+  d.hidden = !h;
+}
+
+function toggleServizio(nome) {
+  const on = _servizi[nome] = !_servizi[nome];
+  setLayerBtn(nome === 'ferrovie' ? 'btnFerrovie' : 'btnScuole', on);
+  if (nome === 'ferrovie') {
+    if (!lineeFerrovie) {
+      const linee = FERROVIE.map(l => {
+        let a = 0, b = 0;
+        const r = [];
+        for (let i = 0; i < l.length; i += 2) r.push([(a += l[i]) / 1e4, (b += l[i + 1]) / 1e4]);
+        return r;
+      });
+      lineeFerrovie = L.polyline(linee, {pane:'ferrovie', renderer:L.canvas({pane:'ferrovie'}), interactive:false,
+        color:COL_FERROVIE, weight:1.6, opacity:.85, smoothFactor:1.5});
+    }
+    if (on) lineeFerrovie.addTo(map); else lineeFerrovie.remove();
+  } else map.attributionControl[on ? 'addAttribution' : 'removeAttribution']('Min. Istruzione');
+  map.attributionControl[on ? 'addAttribution' : 'removeAttribution']('&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>');
+  disegnaServizi();
+}
+map.on('moveend resize', () => { if (_servizi.ferrovie || _servizi.scuole) disegnaServizi(); });
+// Arriva dopo gli eventi di aree e comuni: vicino a un servizio la sua etichetta sostituisce la loro.
+map.on('mousemove', e => {
+  let vicino = null, min = 9;
+  const sopraControllo = e.originalEvent.target.closest('.leaflet-control');
+  if (!sopraControllo) for (const p of _punti) {
+    const d = Math.hypot(p[0] - e.containerPoint.x, p[1] - e.containerPoint.y);
+    if (d <= min) { min = d; vicino = p; }
+  }
+  map.getContainer().classList.toggle('su-servizio', !!vicino);
+  if (vicino) mostraEtichetta(_etichettaServizio = vicino[2], e); else lasciaServizio();
+});
+function lasciaServizio() {
+  if (_etichettaServizio && etichetta.getContent() === _etichettaServizio) nascondiEtichetta();
+  _etichettaServizio = '';
+}
+map.getContainer().addEventListener('mouseleave', () => { map.getContainer().classList.remove('su-servizio'); lasciaServizio(); });
+
 const cartellino = L.control({position:'topright'});
 cartellino.onAdd = () => {
   const d = L.DomUtil.create('div', 'cartellino');
@@ -897,7 +1023,9 @@ cartellino.onAdd = () => {
   L.DomEvent.disableClickPropagation(d);
   return d;
 };
+sceltaServizi.addTo(map);
 cartellino.addTo(map);
+chiave.addTo(map);
 function segnaArea(areaName) {
   _areaSel = areaName;
   map.getContainer().classList.toggle('area-fissata', !!areaName);
@@ -1573,6 +1701,15 @@ for f in _confini:
 NOMI = [[pc, nome, lat, lng, zmin] for zmin, _, pc, nome, lat, lng in sorted(_righe)]
 print(f'Nomi sulla mappa: {len(NOMI)}')
 HTML = HTML.replace('NOMI_COMUNI_PLACEHOLDER', json.dumps(NOMI, ensure_ascii=False, separators=(',', ':')))
+
+# ── Ferrovie e scuole superiori (script/generate_servizi.py) ───────────────────
+for segnaposto, nome in (('FERROVIE', 'ferrovie'), ('STAZIONI', 'stazioni'), ('SCUOLE', 'scuole')):
+    with open(R('DATA', 'servizi', f'{nome}.json'), encoding='utf-8') as f:
+        testo = f.read().replace('<', '\\u003c')
+    HTML = HTML.replace(f'{segnaposto}_PLACEHOLDER', testo)
+_conteggi = json.loads(testo)['conteggi']
+for k, v in (('SCUOLE_TUTTE', _conteggi['tutte']), ('SCUOLE_POS', _conteggi['posizione'])):
+    HTML = HTML.replace(k, f'{v:,}'.replace(',', '.'))
 
 # ── Librerie incorporate (Leaflet 1.9.4, Chart.js 4.4.0 in assets/vendor) ──────
 for segnaposto, nome in (('LEAFLET_CSS', 'leaflet.css'), ('LEAFLET_JS', 'leaflet.js'), ('CHART_JS', 'chart.umd.min.js')):
