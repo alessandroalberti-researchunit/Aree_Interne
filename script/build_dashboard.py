@@ -301,290 +301,314 @@ AREA_INV_JS = 'const AREA_INV = ' + json.dumps(_area_inv, ensure_ascii=False, se
 
 # ── HTML template ──────────────────────────────────────────────────────────────
 HTML = r"""<!DOCTYPE html>
-<html lang="it">
+<html lang="it" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Dashboard — Aree Interne SNAI</title>
+<title>Dashboard Aree Interne SNAI</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <style>
+  FONT_CSS_PLACEHOLDER
+  :root {
+    --bg:#E9EEEE; --surface:#FFFFFF; --sunken:#EFF3F3; --line:#D3DCDC; --line-strong:#879799;
+    --ink:#14292B; --ink2:#4A5F62; --accent:#0B6B70; --accent-soft:#DDECEC;
+    --brand:#0B4A50; --brand-ink:#FFFFFF; --brand-ink2:#C5DDDD; --brand-line:#3D747A;
+    --st-si:#00604E; --st-conf:#5595D6; --st-no:#DB6A25; --st-1420:#858D8F;
+    --is-c:#D9D2E3; --is-d:#C3A6D6; --is-e:#9560B4; --is-f:#57277A;
+    --sev-critico:#B3261E; --sev-limitato:#8F5600; --sev-ok:#4A5F62; --sev-nd:#5F7073;
+    --sll-a:#B83B77; --sll-b:#5550B5; --sll-c:#77791A; --sll-d:#8A7767;
+    --cf:#E0A800; --cf-bg:#FFF3CC; --cf-ink:#5C4300;
+    --map-edge:#FFFFFF; --map-hover:#14292B; --map-region:#4A5F62; --map-comune:#14292B;
+    --shadow:0 6px 20px rgba(11,40,44,.16);
+    color-scheme:light;
+  }
+  :root[data-theme="dark"] {
+    --bg:#141B1C; --surface:#1D2526; --sunken:#283234; --line:#354244; --line-strong:#70868A;
+    --ink:#E6EDED; --ink2:#A3B2B4; --accent:#6CC7C9; --accent-soft:#23403F;
+    --brand:#0A3A3F; --brand-ink2:#B5D2D2; --brand-line:#36686D;
+    --st-si:#3FD6AC; --st-conf:#5B8FE0; --st-no:#EE7A34; --st-1420:#9A9FA1;
+    --is-c:#4A4356; --is-d:#6E4B87; --is-e:#A277C2; --is-f:#DCC4EC;
+    --sev-critico:#FF9A8F; --sev-limitato:#F2BE5C; --sev-ok:#A3B2B4; --sev-nd:#93A3A6;
+    --sll-a:#F07FB2; --sll-b:#9E99F2; --sll-c:#C3C552; --sll-d:#BBA794;
+    --cf:#F5C842; --cf-bg:#40360F; --cf-ink:#F8DE8B;
+    --map-edge:#141B1C; --map-hover:#FFFFFF; --map-region:#A3B2B4; --map-comune:#FFFFFF;
+    --shadow:0 6px 20px rgba(0,0,0,.45);
+    color-scheme:dark;
+  }
   *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
-  body { font-family:'Segoe UI',system-ui,sans-serif; background:#0f172a; color:#e2e8f0; min-height:100vh; display:flex; flex-direction:column; }
-  header { background:#1e293b; border-bottom:1px solid #334155; padding:12px 20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
-  .logo h1 { font-size:1.05rem; font-weight:700; color:#f1f5f9; }
-  .logo p { font-size:0.68rem; color:#64748b; margin-top:2px; }
-  .kpi-row { display:flex; gap:8px; flex-wrap:wrap; }
-  .kpi { background:#0f172a; border:1px solid #334155; border-radius:8px; padding:8px 14px; text-align:center; min-width:80px; }
-  .kpi .num { font-size:1.35rem; font-weight:800; line-height:1; }
-  .kpi .lbl { font-size:0.62rem; color:#94a3b8; text-transform:uppercase; letter-spacing:0.06em; margin-top:3px; }
-  .kpi.teal .num  { color:#2dd4bf; }
-  .kpi.blue .num  { color:#60a5fa; }
-  .kpi.green .num { color:#4ade80; }
-  .kpi.lblue .num { color:#93c5fd; }
-  .kpi.orange .num{ color:#fb923c; }
-  .kpi.gray .num  { color:#94a3b8; }
-  .main { display:flex; flex:1; height:calc(100vh - 118px); min-height:500px; }
-  .sidebar { width:300px; min-width:260px; background:#1e293b; border-right:1px solid #334155; display:flex; flex-direction:column; overflow-y:auto; }
-  .sidebar-section { padding:14px; border-bottom:1px solid #334155; }
-  .sidebar-section h3 { font-size:0.68rem; text-transform:uppercase; letter-spacing:0.08em; color:#64748b; margin-bottom:10px; }
-  .chart-wrap      { position:relative; height:150px; }
-  .chart-wrap-tall { position:relative; height:300px; }
-  .stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
-  .stat-card { background:#0f172a; border:1px solid #334155; border-radius:6px; padding:8px; text-align:center; }
-  .stat-card .val { font-size:0.98rem; font-weight:700; color:#f1f5f9; }
-  .stat-card .desc { font-size:0.6rem; color:#64748b; margin-top:2px; line-height:1.3; }
-  .center-col { flex:1; display:flex; flex-direction:column; min-width:0; }
-  .filter-bar { background:#1e293b; border-bottom:1px solid #334155; padding:8px 14px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
-  .filter-bar .fg { display:flex; align-items:center; gap:5px; }
-  .filter-bar label { font-size:0.68rem; color:#64748b; white-space:nowrap; }
-  .filter-bar select, .filter-bar input[type=text] { background:#0f172a; border:1px solid #334155; border-radius:6px; color:#e2e8f0; padding:4px 8px; font-size:0.76rem; outline:none; }
-  .filter-bar select:focus, .filter-bar input:focus { border-color:#60a5fa; }
-  .btn-reset { background:#334155; border:none; color:#cbd5e1; border-radius:6px; padding:5px 12px; font-size:0.73rem; cursor:pointer; white-space:nowrap; margin-left:auto; }
-  .btn-reset:hover { background:#475569; }
-  #map { flex:1; z-index:1; }
-  .right-panel { width:260px; min-width:220px; background:#1e293b; border-left:1px solid #334155; display:flex; flex-direction:column; overflow-y:auto; padding:14px; }
-  .rp-header { display:flex; align-items:center; gap:6px; margin-bottom:10px; }
-  .rp-header h3 { font-size:0.68rem; text-transform:uppercase; letter-spacing:0.08em; color:#64748b; }
-  .btn-back { background:#1e293b; border:1px solid #334155; color:#94a3b8; border-radius:4px; padding:3px 8px; font-size:0.7rem; cursor:pointer; line-height:1; }
-  .btn-back:hover { background:#334155; color:#e2e8f0; }
-  .legend { display:flex; flex-direction:column; gap:8px; }
-  .legend-item { display:flex; align-items:center; gap:8px; font-size:0.74rem; color:#cbd5e1; line-height:1.3; }
-  .legend-dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
-  .stats-title { font-size:0.9rem; font-weight:700; color:#f1f5f9; margin-bottom:10px; line-height:1.3; }
-  .s-kpi-row { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px; }
-  .s-kpi { background:#0f172a; border:1px solid #334155; border-radius:6px; padding:8px 6px; text-align:center; }
-  .s-kpi .val { display:block; font-size:1.05rem; font-weight:700; color:#f1f5f9; }
-  .s-kpi .lbl { display:block; font-size:0.6rem; color:#64748b; margin-top:2px; text-transform:uppercase; letter-spacing:0.05em; }
-  .s-section-title { font-size:0.62rem; color:#64748b; text-transform:uppercase; letter-spacing:0.06em; margin:8px 0 5px; }
-  .item-list { display:flex; flex-direction:column; gap:3px; }
-  .list-item { background:#0f172a; border-radius:5px; padding:6px 8px; cursor:default; }
-  .list-item.clickable { cursor:pointer; border:1px solid transparent; }
-  .list-item.clickable:hover { border-color:#334155; }
-  .list-item .i-name { font-size:0.73rem; font-weight:500; line-height:1.3; }
-  .list-item .i-meta { font-size:0.63rem; color:#64748b; margin-top:1px; }
-  .comune-item { background:#0f172a; border-radius:4px; padding:5px 8px; cursor:pointer; border:1px solid transparent; }
-  .comune-item:hover { border-color:#334155; background:#1e293b; }
-  .comune-item .c-name { font-size:0.72rem; color:#e2e8f0; }
-  .comune-item .c-meta { font-size:0.62rem; color:#64748b; margin-top:1px; }
-  .table-panel { background:#1e293b; border-top:1px solid #334155; max-height:220px; overflow-y:auto; }
-  .table-toggle { display:flex; align-items:center; justify-content:space-between; padding:9px 16px; cursor:pointer; background:#1e293b; border-bottom:1px solid #334155; position:sticky; top:0; z-index:10; }
-  .table-toggle span { font-size:0.72rem; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; color:#94a3b8; }
-  table { width:100%; border-collapse:collapse; font-size:0.76rem; }
-  th { background:#0f172a; color:#64748b; font-size:0.65rem; text-transform:uppercase; letter-spacing:0.06em; padding:7px 12px; text-align:left; position:sticky; top:38px; }
-  td { padding:6px 12px; border-bottom:1px solid #1e293b; color:#cbd5e1; }
-  tr:hover td { background:#0f172a; }
-  .badge { display:inline-flex; align-items:center; padding:2px 7px; border-radius:20px; font-size:0.65rem; font-weight:600; }
-  .badge.si    { background:#14532d; color:#4ade80; }
-  .badge.no    { background:#431407; color:#fb923c; }
-  .badge.conf  { background:#1e3a5f; color:#93c5fd; }
-  .badge.s1420 { background:#1e293b; color:#94a3b8; border:1px solid #334155; }
-  .leaflet-popup-content-wrapper { background:#1e293b; border:1px solid #334155; border-radius:10px; box-shadow:0 4px 24px rgba(0,0,0,0.5); }
-  .leaflet-popup-content { color:#e2e8f0; font-family:'Segoe UI',system-ui,sans-serif; font-size:0.8rem; margin:11px 13px; }
-  .leaflet-popup-tip { background:#1e293b; }
-  .comune-tooltip { background:#0f172a !important; border:1px solid #475569 !important; border-radius:6px; color:#e2e8f0; font-family:'Segoe UI',system-ui,sans-serif; padding:7px 10px !important; white-space:nowrap; box-shadow:0 3px 12px rgba(0,0,0,0.6); pointer-events:none; }
-  .comune-tooltip::before { display:none !important; }
-  .ct-name { font-size:0.76rem; font-weight:700; color:#f1f5f9; margin-bottom:4px; }
-  .ct-row { display:flex; justify-content:space-between; gap:14px; font-size:0.68rem; color:#94a3b8; line-height:1.6; }
-  .ct-row span:last-child { color:#cbd5e1; font-weight:500; }
-  .area-popup .leaflet-popup-close-button { color:#94a3b8; font-size:1rem; top:6px; right:8px; }
-  .area-popup .leaflet-popup-close-button:hover { color:#f1f5f9; }
-  .popup-title { font-weight:700; font-size:0.88rem; color:#f1f5f9; margin-bottom:6px; line-height:1.3; }
-  .popup-row { display:flex; justify-content:space-between; gap:12px; color:#94a3b8; margin:2px 0; }
-  .popup-row span:last-child { color:#e2e8f0; font-weight:500; }
-  .popup-snai { font-size:0.68rem; color:#64748b; margin-top:5px; padding-top:5px; border-top:1px solid #334155; }
-  ::-webkit-scrollbar { width:4px; height:4px; }
-  ::-webkit-scrollbar-track { background:#0f172a; }
-  ::-webkit-scrollbar-thumb { background:#334155; border-radius:2px; }
-  /* Capofila */
-  .capofila-row { display:flex; align-items:center; gap:8px; background:#0f172a; border:1px solid #334155; border-radius:6px; padding:7px 10px; margin-bottom:8px; }
-  .capofila-lbl { font-size:0.6rem; color:#64748b; text-transform:uppercase; letter-spacing:0.06em; flex-shrink:0; }
-  .capofila-val { font-size:0.75rem; font-weight:600; color:#fbbf24; line-height:1.3; }
-  .comune-item.is-capofila { border-left:2px solid #fbbf24; background:#0f172a; padding-left:6px; }
-  .capofila-badge { display:inline-block; font-size:0.5rem; font-weight:700; background:#fbbf24; color:#0f172a; border-radius:3px; padding:1px 4px; margin-left:5px; letter-spacing:0.05em; vertical-align:middle; }
-  /* Tema toggle */
-  .btn-theme { background:transparent; border:1px solid #334155; color:#94a3b8; border-radius:6px; padding:5px 9px; font-size:0.88rem; cursor:pointer; line-height:1; }
-  .btn-theme:hover { border-color:#60a5fa; color:#60a5fa; }
-  /* ── Tema chiaro ─────────────────────────────────────────────────────────── */
-  body.light { background:#f8fafc; color:#1e293b; }
-  body.light header { background:#ffffff; border-bottom-color:#e2e8f0; }
-  body.light .logo h1 { color:#0f172a; }
-  body.light .logo p { color:#94a3b8; }
-  body.light .kpi { background:#f1f5f9; border-color:#e2e8f0; }
-  body.light .kpi .num { color:#0f172a; }
-  body.light .kpi .lbl { color:#64748b; }
-  body.light .sidebar { background:#ffffff; border-color:#e2e8f0; }
-  body.light .sidebar-section { border-color:#f1f5f9; }
-  body.light .sidebar-section h3 { color:#64748b; }
-  body.light .stat-card { background:#f1f5f9; border-color:#e2e8f0; }
-  body.light .stat-card .val { color:#0f172a; }
-  body.light .stat-card .desc { color:#64748b; }
-  body.light .sidebar-input { background:#f1f5f9; border-color:#e2e8f0; color:#1e293b; }
-  body.light .right-panel { background:#ffffff; border-color:#e2e8f0; }
-  body.light .rp-header h3 { color:#94a3b8; }
-  body.light .stats-title { color:#0f172a; }
-  body.light .s-kpi { background:#f1f5f9; border-color:#e2e8f0; }
-  body.light .s-kpi .val { color:#0f172a; }
-  body.light .s-kpi .lbl { color:#94a3b8; }
-  body.light .s-section-title { color:#94a3b8; }
-  body.light .list-item { background:#f1f5f9; }
-  body.light .list-item.clickable:hover { border-color:#cbd5e1; }
-  body.light .list-item .i-meta { color:#94a3b8; }
-  body.light .comune-item { background:#f8fafc; }
-  body.light .comune-item .c-name { color:#1e293b; }
-  body.light .comune-item .c-meta { color:#94a3b8; }
-  body.light .comune-item.is-capofila { background:#fffbeb; border-left-color:#d97706; }
-  body.light .capofila-badge { background:#d97706; color:#fff; }
-  body.light .capofila-row { background:#fefce8; border-color:#fef08a; }
-  body.light .legend-item { color:#475569; }
-  body.light .btn-back { background:#f1f5f9; border-color:#e2e8f0; color:#475569; }
-  body.light .btn-back:hover { background:#e2e8f0; }
-  body.light .btn-info { border-color:#e2e8f0; color:#64748b; }
-  body.light .btn-theme { border-color:#e2e8f0; color:#64748b; }
-  body.light .btn-theme:hover { border-color:#3b82f6; color:#3b82f6; }
-  body.light .leaflet-popup-content-wrapper { background:#ffffff; border-color:#e2e8f0; }
-  body.light .leaflet-popup-content { color:#1e293b; }
-  body.light .leaflet-popup-tip { background:#ffffff; }
-  body.light .popup-row { color:#475569; }
-  body.light .popup-row span:last-child { color:#1e293b; }
-  body.light .popup-snai { color:#94a3b8; border-top-color:#e2e8f0; }
-  body.light .popup-title { color:#0f172a; }
-  body.light .comune-tooltip { background:#ffffff !important; border-color:#cbd5e1 !important; }
-  body.light .ct-name { color:#0f172a; }
-  body.light .ct-row { color:#64748b; }
-  body.light .ct-row span:last-child { color:#1e293b; }
-  body.light .badge.conf { background:#dbeafe; color:#1d4ed8; }
-  body.light .badge.si { background:#dcfce7; color:#15803d; }
-  body.light .badge.no { background:#ffedd5; color:#c2410c; }
-  body.light .badge.s1420 { background:#f1f5f9; color:#475569; border-color:#e2e8f0; }
-  body.light table th { background:#f1f5f9; color:#94a3b8; }
-  body.light table td { color:#475569; border-bottom-color:#f1f5f9; }
-  body.light tr:hover td { background:#f8fafc; }
-  body.light .table-panel { background:#ffffff; border-top-color:#e2e8f0; }
-  body.light .table-toggle { background:#ffffff; border-bottom-color:#e2e8f0; }
-  body.light .table-toggle span { color:#475569; }
-  body.light ::-webkit-scrollbar-track { background:#f1f5f9; }
-  body.light ::-webkit-scrollbar-thumb { background:#cbd5e1; }
-  body.light .modal-box { background:#ffffff; border-color:#e2e8f0; }
-  body.light .md p, body.light .md li { color:#475569; }
-  body.light .md h2 { color:#0f172a; }
-  body.light .md h3 { color:#1e293b; }
-  body.light .md strong { color:#1e293b; }
-  body.light .md code { background:#f1f5f9; border-color:#e2e8f0; color:#2563eb; }
-  body.light .md hr { border-top-color:#e2e8f0; }
-  /* Info modal */
-  .btn-info { background:transparent; border:1px solid #334155; color:#64748b; border-radius:6px; padding:5px 11px; font-size:0.78rem; cursor:pointer; }
-  .btn-info:hover { border-color:#60a5fa; color:#60a5fa; }
-  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:9000; align-items:center; justify-content:center; }
-  .modal-overlay.open { display:flex; }
-  .modal-box { background:#1e293b; border:1px solid #334155; border-radius:12px; max-width:720px; width:90%; max-height:85vh; overflow-y:auto; padding:28px 32px; position:relative; }
-  .modal-close { position:absolute; top:14px; right:16px; background:transparent; border:none; color:#64748b; font-size:1.2rem; cursor:pointer; line-height:1; }
-  .modal-close:hover { color:#f1f5f9; }
-  .md h2 { font-size:1.1rem; font-weight:700; color:#f1f5f9; margin:0 0 16px; }
-  .md h3 { font-size:0.85rem; font-weight:700; color:#e2e8f0; margin:20px 0 8px; text-transform:uppercase; letter-spacing:0.05em; }
-  .md p { font-size:0.82rem; color:#94a3b8; line-height:1.7; margin:0 0 10px; }
-  .md ul { margin:0 0 10px 18px; }
-  .md li { font-size:0.82rem; color:#94a3b8; line-height:1.7; }
-  .md strong { color:#e2e8f0; font-weight:600; }
-  .md code { background:#0f172a; border:1px solid #334155; border-radius:4px; padding:1px 6px; font-size:0.78rem; color:#7dd3fc; font-family:monospace; }
-  .md hr { border:none; border-top:1px solid #334155; margin:20px 0; }
-  .md .tag-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
-  .md .tag { background:#0f172a; border:1px solid #334155; border-radius:20px; padding:3px 10px; font-size:0.72rem; color:#7dd3fc; font-family:monospace; }
-  /* ── Layer toggle ──────────────────────────────────────────────────────────── */
-  .layer-toggles { display:flex; gap:5px; align-items:center; }
-  .layer-toggles .lbl { font-size:0.68rem; color:#64748b; white-space:nowrap; }
-  .btn-layer { background:#0f172a; border:1px solid #334155; color:#94a3b8; border-radius:6px; padding:4px 10px; font-size:0.72rem; cursor:pointer; display:flex; align-items:center; gap:5px; white-space:nowrap; transition:border-color .15s,color .15s; }
-  .btn-layer .dot-layer { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
-  .btn-layer.active { border-color:currentColor; }
-  .btn-layer.snai-btn.active { color:#22c55e; }
-  .btn-layer.sll-btn.active  { color:#a78bfa; }
-  .btn-layer:hover { border-color:#475569; color:#e2e8f0; }
-  /* SLL panel */
-  .sll-title { font-size:0.9rem; font-weight:700; color:#f1f5f9; margin-bottom:10px; line-height:1.3; }
-  .sll-region { font-size:0.72rem; color:#64748b; margin-bottom:10px; }
-  .econ-section { margin-top:10px; }
-  .econ-title { font-size:0.62rem; color:#64748b; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px; }
-  .econ-row { display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #1e293b; font-size:0.75rem; }
-  .econ-row .ek { color:#94a3b8; }
-  .econ-row .ev { color:#e2e8f0; font-weight:600; }
-  .econ-highlight { background:#0f172a; border:1px solid #334155; border-radius:6px; padding:8px; margin-bottom:6px; text-align:center; }
-  .econ-highlight .val { font-size:1.2rem; font-weight:800; color:#a78bfa; }
-  .econ-highlight .lbl { font-size:0.6rem; color:#64748b; margin-top:2px; text-transform:uppercase; letter-spacing:0.06em; }
-  .acc-section { margin-top:10px; }
-  .acc-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin:6px 0 4px; }
-  .acc-card { border:1px solid; border-radius:6px; padding:6px 5px 5px; }
-  .acc-card-val { font-size:1.05rem; font-weight:800; line-height:1; }
-  .acc-card-name { font-size:0.58rem; color:#94a3b8; margin-top:2px; line-height:1.2; }
-  .acc-card-sev { font-size:0.57rem; font-weight:700; margin-top:4px; letter-spacing:0.04em; text-transform:uppercase; }
-  .acc-note { font-size:0.58rem; color:#475569; margin-top:3px; line-height:1.4; }
-  .acc-dots { display:flex; gap:3px; margin-top:4px; }
-  .acc-dot { width:8px; height:8px; border-radius:2px; display:inline-block; flex-shrink:0; cursor:default; }
-  body.light .btn-layer { background:#f1f5f9; border-color:#e2e8f0; color:#64748b; }
-  body.light .btn-layer.snai-btn.active { color:#15803d; }
-  body.light .btn-layer.sll-btn.active  { color:#7c3aed; }
-  body.light .econ-row { border-bottom-color:#f1f5f9; }
-  body.light .econ-row .ek { color:#64748b; }
-  body.light .econ-row .ev { color:#1e293b; }
-  body.light .econ-highlight { background:#f8f0ff; border-color:#ddd6fe; }
-  body.light .econ-highlight .val { color:#7c3aed; }
-  body.light .econ-highlight .lbl { color:#94a3b8; }
-  body.light .sll-title { color:#0f172a; }
-  body.light .sll-region { color:#94a3b8; }
+  html { scrollbar-color:var(--line-strong) transparent; }
+  body { font-family:'Titillium Web','Segoe UI',system-ui,sans-serif; font-size:.9375rem; line-height:1.45; background:var(--bg); color:var(--ink); height:100dvh; min-height:640px; display:flex; flex-direction:column; accent-color:var(--accent); }
+  ::selection { background:var(--accent); color:var(--surface); }
+  button, input, select { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .ico { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  h1, h2, h3 { line-height:1.25; text-wrap:balance; }
+  h3 { font-size:.9375rem; font-weight:600; }
+
+  /* Intestazione */
+  header { background:var(--brand); color:var(--brand-ink); padding:12px 20px; display:flex; align-items:center; gap:10px; }
+  .logo { flex:1; min-width:0; }
+  .logo h1 { font-size:1.25rem; font-weight:700; }
+  .logo p { font-size:.8125rem; color:var(--brand-ink2); }
+  header button { display:inline-flex; align-items:center; gap:8px; min-height:38px; padding:0 13px; background:transparent; border:1px solid var(--brand-line); border-radius:6px; font-size:.875rem; font-weight:600; white-space:nowrap; transition:background-color .15s ease-out; }
+  header button:hover { background:rgba(255,255,255,.12); }
+  header button:focus-visible { outline-color:#fff; }
+
+  /* Fascia stati: totali, legenda e filtro */
+  .status-strip { display:flex; align-items:stretch; background:var(--surface); border-bottom:1px solid var(--line); padding:0 20px; }
+  .totals { display:flex; gap:24px; align-items:center; padding:8px 28px 8px 0; font-size:.875rem; color:var(--ink2); white-space:nowrap; }
+  .totals strong { font-size:1.375rem; font-weight:700; color:var(--ink); margin-right:3px; }
+  .status-keys { flex:1; display:grid; grid-template-columns:repeat(4,1fr); border-left:1px solid var(--line); }
+  .status-key { display:flex; align-items:center; gap:9px; padding:10px 14px; background:none; border:0; border-right:1px solid var(--line); text-align:left; font-size:.875rem; line-height:1.2; color:var(--ink2); transition:background-color .15s ease-out; }
+  .status-key strong { font-size:1.125rem; font-weight:700; color:var(--ink); }
+  .status-key:hover { background:var(--sunken); }
+  .status-key:focus-visible { outline-offset:-2px; }
+  .status-key[aria-pressed="true"] { background:var(--accent-soft); color:var(--ink); font-weight:600; }
+  .status-keys.has-sel .status-key[aria-pressed="false"] .sw { opacity:.4; }
+  .sw { display:inline-block; width:14px; height:14px; border-radius:3px; flex:none; background:var(--c); }
+  .sw.dash { background:color-mix(in srgb,var(--c) 45%,transparent); border:2px dashed var(--c); }
+
+  /* Struttura */
+  .main { flex:1; min-height:0; display:grid; grid-template-columns:288px minmax(0,1fr) 320px; }
+  .sidebar, .right-panel { background:var(--surface); overflow-y:auto; }
+  .sidebar { border-right:1px solid var(--line); }
+  .right-panel { border-left:1px solid var(--line); padding:18px; }
+  .sidebar-section { padding:18px; }
+  .sidebar-section + .sidebar-section { border-top:1px solid var(--line); }
+  .sidebar-section h3 { margin-bottom:10px; }
+  .chart-wrap { position:relative; height:180px; }
+  .chart-wrap-tall { position:relative; height:400px; }
+  .facts { display:grid; gap:9px; }
+  .facts div { display:grid; grid-template-columns:64px 1fr; gap:10px; align-items:baseline; }
+  .facts dt { grid-column:2; grid-row:1; font-size:.875rem; color:var(--ink2); line-height:1.3; }
+  .facts dd { grid-column:1; grid-row:1; font-size:1.125rem; font-weight:700; }
+  .note { font-size:.8125rem; color:var(--ink2); line-height:1.5; margin-top:12px; }
+  .center-col { display:flex; flex-direction:column; min-width:0; min-height:0; }
+  #map { flex:1; min-height:0; z-index:1; background:var(--bg); font-family:inherit; }
+
+  /* Filtri */
+  .filter-bar { background:var(--surface); border-bottom:1px solid var(--line); padding:9px 14px; display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap; }
+  .fg { display:flex; flex-direction:column; gap:2px; flex:1 1 100px; min-width:0; }
+  .fg label, .layer-toggles .lbl { font-size:.8125rem; color:var(--ink2); }
+  .fg select, .fg input { width:100%; height:36px; padding:0 9px; background:var(--surface); border:1px solid var(--line-strong); border-radius:6px; font-size:.875rem; text-overflow:ellipsis; }
+  .fg select:hover, .fg input:hover { border-color:var(--accent); }
+  .fg input::placeholder { color:var(--ink2); opacity:1; }
+  .layer-toggles { display:grid; grid-template-columns:auto auto; }
+  .layer-toggles .lbl { grid-column:1/-1; margin-bottom:2px; }
+  .btn-layer, .btn-reset { display:inline-flex; align-items:center; justify-content:center; gap:7px; height:36px; padding:0 11px; background:var(--surface); border:1px solid var(--line-strong); border-radius:6px; font-size:.875rem; white-space:nowrap; transition:background-color .15s ease-out; }
+  .btn-layer.snai-btn { border-radius:6px 0 0 6px; }
+  .btn-layer.sll-btn { border-radius:0 6px 6px 0; margin-left:-1px; }
+  .btn-layer .ico { width:15px; height:15px; display:none; }
+  .btn-layer:hover, .btn-reset:hover { background:var(--sunken); }
+  .btn-layer.active { background:var(--accent-soft); font-weight:600; }
+  .btn-layer.active .ico { display:block; color:var(--accent); }
+
+  /* Pannello di dettaglio */
+  .rp-header { display:flex; align-items:center; gap:10px; margin-bottom:4px; color:var(--ink2); min-height:24px; }
+  .btn-back { display:inline-flex; align-items:center; gap:5px; height:32px; padding:0 10px 0 6px; background:none; border:1px solid var(--line-strong); border-radius:6px; font-size:.875rem; color:var(--ink); }
+  .btn-back:hover { background:var(--sunken); }
+  .stats-title, .sll-title { font-size:1.375rem; font-weight:700; line-height:1.2; margin-bottom:6px; overflow-wrap:anywhere; }
+  .status-line { display:flex; align-items:center; gap:7px; font-size:.875rem; color:var(--ink2); }
+  .sub-line, .sll-region { font-size:.875rem; color:var(--ink2); }
+  .link { background:none; border:0; padding:0; color:var(--accent); font-weight:600; text-decoration:underline; text-underline-offset:3px; text-align:left; }
+  .s-kpi-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px; }
+  .s-kpi .val { display:block; font-size:1.25rem; font-weight:700; line-height:1.2; }
+  .s-kpi .val.txt { font-size:1rem; }
+  .s-kpi .lbl { display:block; font-size:.8125rem; color:var(--ink2); }
+  .s-section-title, .econ-title { font-size:.9375rem; font-weight:600; margin:22px 0 8px; }
+  .legend { display:flex; flex-direction:column; gap:9px; }
+  .legend-item { display:flex; align-items:center; gap:9px; font-size:.875rem; line-height:1.35; }
+  .legend-item .sw { align-self:flex-start; margin-top:2px; }
+  .legend-item.dim, .legend-item.dim strong { color:var(--ink2); font-weight:400; }
+  .legend-item.dim .sw { opacity:.3; }
+  .legend-item .cnt { color:var(--ink2); }
+  .item-list { border-top:1px solid var(--line); }
+  .list-item, .comune-item { display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:9px 6px; transition:background-color .15s ease-out; }
+  .list-item:hover, .comune-item:hover { background:var(--sunken); }
+  .list-item:focus-visible, .comune-item:focus-visible { outline-offset:-2px; }
+  .i-name, .c-name { display:flex; align-items:center; gap:8px; font-size:.9375rem; font-weight:600; line-height:1.3; }
+  .c-name .prov { font-weight:400; color:var(--ink2); }
+  .i-meta, .c-meta { display:block; font-size:.8125rem; color:var(--ink2); margin-top:1px; }
+  .i-meta { padding-left:22px; }
+  .capofila-row { margin-top:14px; padding:8px 11px; background:var(--cf-bg); color:var(--cf-ink); border-radius:6px; font-size:.875rem; }
+  .capofila-val { font-weight:600; }
+  .capofila-badge { font-size:.75rem; font-weight:600; background:var(--cf-bg); color:var(--cf-ink); border-radius:4px; padding:1px 7px; }
+
+  /* Accessibilità ai servizi: l'altezza del segno ripete il livello */
+  .acc-key { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:.8125rem; color:var(--ink2); margin-bottom:8px; }
+  .acc-key span { display:inline-flex; align-items:center; gap:5px; }
+  .acc-dots { display:flex; align-items:flex-end; gap:3px; height:14px; margin-top:5px; }
+  .acc-dot { display:inline-block; width:10px; height:14px; border-radius:2px; background:var(--sev-ok); }
+  .acc-dot.limitato { height:9px; background:var(--sev-limitato); }
+  .acc-dot.critico { height:4px; background:var(--sev-critico); }
+  .acc-dot.nd { height:2px; background:var(--sev-nd); }
+  .acc-table { width:100%; border-collapse:collapse; font-size:.875rem; border-top:1px solid var(--line); }
+  .acc-table th, .acc-table td { padding:6px 0; border-bottom:1px solid var(--line); text-align:left; font-weight:400; }
+  .acc-table td { padding-left:10px; white-space:nowrap; }
+  .acc-table .v { text-align:right; font-weight:700; }
+  .acc-table .s { width:92px; }
+  .acc-table .s span { display:inline-flex; align-items:center; gap:6px; }
+  .acc-table .critico { color:var(--sev-critico); font-weight:600; }
+  .acc-table .limitato { color:var(--sev-limitato); font-weight:600; }
+  .acc-table .ok, .acc-table .nd { color:var(--ink2); }
+  .spec { display:flex; gap:9px; font-size:.875rem; }
+  .spec .sw { margin-top:3px; }
+  .spec small { display:block; font-size:.8125rem; color:var(--ink2); }
+  .econ-row { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--line); font-size:.875rem; }
+  .econ-row .ek { color:var(--ink2); }
+  .econ-row .ev { font-weight:600; }
+  .econ-row.lead .ev { font-size:1.125rem; font-weight:700; }
+
+  /* Tabella */
+  .table-panel { background:var(--surface); border-top:1px solid var(--line); max-height:42vh; overflow:auto; flex:none; }
+  .table-toggle { display:flex; align-items:center; justify-content:space-between; width:100%; height:42px; padding:0 20px; background:var(--surface); border:0; position:sticky; top:0; left:0; z-index:2; font-size:.875rem; font-weight:600; }
+  .table-toggle:hover { background:var(--sunken); }
+  .table-toggle:focus-visible { outline-offset:-2px; }
+  .table-toggle .ico { transition:transform .2s ease-out; }
+  .table-toggle[aria-expanded="false"] .ico { transform:rotate(180deg); }
+  #tableContent table { width:100%; border-collapse:collapse; font-size:.875rem; }
+  #tableContent th { position:sticky; top:42px; background:var(--sunken); color:var(--ink2); font-weight:600; text-align:left; padding:8px 20px; white-space:nowrap; }
+  #tableContent td { padding:7px 20px; border-bottom:1px solid var(--line); }
+  #tableContent .num { text-align:right; }
+  #tableContent tbody tr:hover { background:var(--sunken); }
+  .badge { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; }
+
+  /* Leaflet */
+  /* Tile sovrapposte di 1px: evita le giunture agli zoom frazionari */
+  .leaflet-container img.leaflet-tile { width:257px !important; height:257px !important; mix-blend-mode:normal; }
+  .leaflet-container { font-family:inherit; font-size:.8125rem; }
+  .leaflet-bar { border:1px solid var(--line-strong) !important; border-radius:6px; overflow:hidden; box-shadow:none !important; }
+  .leaflet-bar a { background:var(--surface); color:var(--ink); border-bottom-color:var(--line); }
+  .leaflet-bar a:hover { background:var(--sunken); color:var(--ink); }
+  .leaflet-container .leaflet-control-attribution { background:var(--surface); color:var(--ink2); }
+  .leaflet-container .leaflet-control-attribution a { color:var(--accent); }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background:var(--surface); color:var(--ink); box-shadow:var(--shadow); }
+  .leaflet-popup-content-wrapper { border-radius:8px; }
+  .leaflet-popup-content { font-size:.875rem; margin:13px 15px; }
+  .leaflet-container a.leaflet-popup-close-button { color:var(--ink2); top:5px; right:5px; }
+  .comune-tooltip { background:var(--surface); border:1px solid var(--line-strong); border-radius:6px; color:var(--ink); font-family:inherit; padding:8px 11px; box-shadow:var(--shadow); }
+  .comune-tooltip::before { display:none; }
+  .ct-name, .popup-title { font-size:.9375rem; font-weight:700; margin-bottom:4px; padding-right:14px; }
+  .ct-row, .popup-row { display:flex; justify-content:space-between; gap:16px; font-size:.8125rem; color:var(--ink2); line-height:1.6; }
+  .ct-row span:last-child, .popup-row span:last-child { color:var(--ink); font-weight:600; }
+  .popup-row .badge { color:var(--ink); }
+  .popup-snai { font-size:.8125rem; color:var(--ink2); margin-top:7px; padding-top:7px; border-top:1px solid var(--line); }
+
+  /* Note metodologiche */
+  dialog { margin:auto; width:min(760px,92vw); max-height:86dvh; overflow-y:auto; border:0; border-radius:10px; background:var(--surface); color:var(--ink); box-shadow:var(--shadow); }
+  dialog > div { padding:28px 32px; }
+  dialog::backdrop { background:rgba(8,24,26,.6); }
+  .modal-close { position:sticky; top:0; float:right; display:grid; place-items:center; width:38px; height:38px; background:var(--surface); border:1px solid var(--line-strong); border-radius:6px; }
+  .modal-close:hover { background:var(--sunken); }
+  .md h2 { font-size:1.375rem; margin-bottom:14px; }
+  .md h3 { font-size:1.0625rem; margin:24px 0 8px; }
+  .md p, .md li { line-height:1.6; max-width:72ch; }
+  .md ul { margin:0 0 10px 20px; }
+  .md code { font-family:ui-monospace,Consolas,monospace; font-size:.85em; background:var(--sunken); border-radius:4px; padding:1px 5px; overflow-wrap:anywhere; }
+  .md hr { border:0; border-top:1px solid var(--line); margin:22px 0; }
+  .tag-row { display:flex; flex-wrap:wrap; gap:7px; }
+  .tag { background:var(--sunken); border-radius:5px; padding:3px 10px; font-size:.875rem; }
+
+  /* Tablet: grafici sotto la mappa */
+  @media (max-width:1100px) {
+    body { height:auto; min-height:100dvh; }
+    .main { flex:none; grid-template-columns:minmax(0,1fr) 300px; }
+    .center-col, .right-panel { height:max(520px,68dvh); }
+    .sidebar { grid-column:1/-1; grid-row:2; display:grid; grid-template-columns:1fr 1fr; border:0; border-top:1px solid var(--line); overflow:visible; }
+    .sidebar-section:first-child { grid-row:1/3; border-right:1px solid var(--line); }
+    .sidebar-section:nth-child(2) { border-top:0; }
+    .status-strip { flex-direction:column; }
+    .status-keys { border-left:0; border-top:1px solid var(--line); margin:0 -20px; }
+    .table-panel { max-height:70dvh; }
+  }
+  @media (max-width:760px) {
+    header { padding:12px 14px; align-items:flex-start; }
+    .logo h1 { font-size:1.0625rem; }
+    header button { min-height:44px; min-width:44px; justify-content:center; padding:0 12px; }
+    header button .txt { display:none; }
+    .status-strip { padding:0 14px; }
+    .status-keys { margin:0 -14px; grid-template-columns:1fr 1fr; }
+    .status-key { min-height:46px; }
+    .status-key:nth-child(-n+2) { border-bottom:1px solid var(--line); }
+    .main { display:flex; flex-direction:column; }
+    .center-col { order:1; } .right-panel { order:2; } .sidebar { order:3; }
+    .center-col { height:auto; }
+    #map { flex:none; height:58dvh; min-height:340px; }
+    .filter-bar { display:grid; grid-template-columns:1fr 1fr; padding:12px 14px; }
+    .layer-toggles, .btn-reset { grid-column:1/-1; }
+    .layer-toggles { grid-template-columns:1fr 1fr; }
+    .fg select, .fg input, .btn-layer, .btn-reset { height:44px; font-size:1rem; }
+    .right-panel { height:auto; border:0; border-top:1px solid var(--line); }
+    .btn-back { height:44px; padding-right:14px; }
+    .sidebar, .sidebar-section:first-child { display:block; border-right:0; }
+    .sidebar-section:nth-child(2) { border-top:1px solid var(--line); }
+    #tableContent td, #tableContent th { padding-inline:14px; }
+    dialog > div { padding:20px; }
+  }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+</defs></svg>
 <header>
   <div class="logo">
-    <h1>Strategia Nazionale Aree Interne — Dashboard SNAI (cicli 2014-2020 e 2021-2027)</h1>
-    <p>Fonte: DPCoe · 08_elenco-aree-comuni.xlsx · elenco_aree_snai_14-20-e-21-27.xlsx · ISTAT Mappa AI 2020 · Confini comunali: openpolis/geojson-italy</p>
+    <h1>Strategia Nazionale Aree Interne</h1>
+    <p>Dashboard SNAI, cicli 2014-2020 e 2021-2027</p>
   </div>
-  <button class="btn-theme" id="btnTheme" onclick="toggleTheme()" title="Cambia tema">☀</button>
-  <button class="btn-info" onclick="document.getElementById('infoModal').classList.add('open')">ⓘ Note metodologiche</button>
-  <div class="kpi-row">
-    <div class="kpi teal"><div class="num">128</div><div class="lbl">Aree Totali</div></div>
-    <div class="kpi blue"><div class="num">KPI_KNOWN_N+</div><div class="lbl">Comuni SNAI</div></div>
-    <div class="kpi green"><div class="num">43</div><div class="lbl">Finanz. 21-27</div></div>
-    <div class="kpi lblue"><div class="num">67</div><div class="lbl">Conf. 14-20</div></div>
-    <div class="kpi orange"><div class="num">13</div><div class="lbl">Non finanz.</div></div>
-    <div class="kpi gray"><div class="num">5</div><div class="lbl">Solo 14-20</div></div>
-  </div>
+  <button type="button" id="btnTheme" onclick="toggleTheme()" aria-label="Passa al tema scuro"><svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg><span class="txt">Tema scuro</span></button>
+  <button type="button" onclick="document.getElementById('infoModal').showModal()" aria-label="Note metodologiche"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg><span class="txt">Note metodologiche</span></button>
 </header>
+<div class="status-strip">
+  <div class="totals"><span><strong>128</strong> aree totali</span><span><strong>KPI_KNOWN_N+</strong> comuni SNAI</span></div>
+  <div class="status-keys" id="statusKeys" role="group" aria-label="Legenda e filtro per stato">
+    <button type="button" class="status-key" data-status="SI" aria-pressed="false" title="Filtra: finanziate 21-27"><span class="sw" style="--c:var(--st-si)"></span><span><strong>43</strong> finanziate 21-27</span></button>
+    <button type="button" class="status-key" data-status="CONF" aria-pressed="false" title="Filtra: confermate 14-20"><span class="sw" style="--c:var(--st-conf)"></span><span><strong>67</strong> confermate 14-20</span></button>
+    <button type="button" class="status-key" data-status="NO" aria-pressed="false" title="Filtra: non finanziate 21-27"><span class="sw" style="--c:var(--st-no)"></span><span><strong>13</strong> non finanziate 21-27</span></button>
+    <button type="button" class="status-key" data-status="1420" aria-pressed="false" title="Filtra: solo ciclo 14-20"><span class="sw dash" style="--c:var(--st-1420)"></span><span><strong>5</strong> solo ciclo 14-20</span></button>
+  </div>
+</div>
 <div class="main">
   <aside class="sidebar">
     <div class="sidebar-section">
       <h3>Aree per regione</h3>
-      <div class="chart-wrap-tall"><canvas id="chartRegioni"></canvas></div>
+      <div class="chart-wrap-tall"><canvas id="chartRegioni" role="img" aria-label="Numero di aree per regione, divise per stato"></canvas></div>
     </div>
     <div class="sidebar-section">
       <h3>Contesto ISTAT 2020</h3>
-      <div class="stat-grid">
-        <div class="stat-card"><div class="val">3.834</div><div class="desc">Comuni area interna (D+E+F)</div></div>
-        <div class="stat-card"><div class="val">22,7%</div><div class="desc">Popolazione nelle aree interne</div></div>
-        <div class="stat-card"><div class="val">58,8%</div><div class="desc">Superficie nazionale coperta</div></div>
-        <div class="stat-card"><div class="val">67,4%</div><div class="desc">Comuni AI nel Mezzogiorno</div></div>
-      </div>
-      <div style="font-size:0.63rem;color:#475569;margin-top:8px;line-height:1.5">Le aree SNAI sono un sottoinsieme finanziato dei 3.834 comuni classificati da ISTAT.<br>Fonte: ISTAT, <em>La geografia delle aree interne nel 2020</em>, 20/07/2022.</div>
+      <dl class="facts">
+        <div><dt>comuni di area interna (D+E+F)</dt><dd>3.834</dd></div>
+        <div><dt>popolazione nelle aree interne</dt><dd>22,7%</dd></div>
+        <div><dt>superficie nazionale coperta</dt><dd>58,8%</dd></div>
+        <div><dt>comuni AI nel Mezzogiorno</dt><dd>67,4%</dd></div>
+      </dl>
+      <p class="note">Le aree SNAI sono un sottoinsieme finanziato dei 3.834 comuni classificati da ISTAT.<br>Fonte: ISTAT, <em>La geografia delle aree interne nel 2020</em>, 20/07/2022.</p>
     </div>
     <div class="sidebar-section">
       <h3>Cicli a confronto (comuni)</h3>
-      <div class="chart-wrap"><canvas id="chartCicli"></canvas></div>
+      <div class="chart-wrap"><canvas id="chartCicli" role="img" aria-label="Comuni finanziati 21-27: KPI_SI_N; confermati 14-20: KPI_CONF_N; non finanziati: KPI_NO_N"></canvas></div>
     </div>
   </aside>
   <div class="center-col">
     <div class="filter-bar">
       <div class="layer-toggles">
         <span class="lbl">Layer</span>
-        <button class="btn-layer snai-btn active" id="btnLayerSNAI" onclick="toggleLayerSNAI()">
-          <span class="dot-layer" style="background:#22c55e"></span>Aree SNAI
-        </button>
-        <button class="btn-layer sll-btn" id="btnLayerSLL" onclick="toggleLayerSLL()">
-          <span class="dot-layer" style="background:#a78bfa"></span>SLL 2021
-        </button>
+        <button type="button" class="btn-layer snai-btn active" id="btnLayerSNAI" aria-pressed="true" onclick="toggleLayerSNAI()"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Aree SNAI</button>
+        <button type="button" class="btn-layer sll-btn" id="btnLayerSLL" aria-pressed="false" onclick="toggleLayerSLL()"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>SLL 2021</button>
       </div>
-      <div style="width:1px;height:20px;background:#334155;margin:0 4px"></div>
-      <div class="fg"><label>Regione</label><select id="filtroRegione"><option value="">Tutte</option></select></div>
-      <div class="fg"><label>Status</label>
+      <div class="fg"><label for="filtroRegione">Regione</label><select id="filtroRegione"><option value="">Tutte</option></select></div>
+      <div class="fg"><label for="filtroFin">Status</label>
         <select id="filtroFin">
           <option value="">Tutti</option>
           <option value="SI">Finanziate 21-27 (43)</option>
@@ -593,11 +617,10 @@ HTML = r"""<!DOCTYPE html>
           <option value="1420">Solo ciclo 14-20 (5)</option>
         </select>
       </div>
-      <div class="fg"><label>Cerca area</label><input type="text" id="searchArea" placeholder="es. Appennino&#8230;"></div>
-      <div class="fg"><label>Cerca comune</label><input type="text" id="searchComune" placeholder="es. Fanano&#8230;"></div>
+      <div class="fg"><label for="searchArea">Cerca area</label><input type="text" id="searchArea" placeholder="es. Appennino&#8230;"></div>
+      <div class="fg"><label for="searchComune">Cerca comune</label><input type="text" id="searchComune" placeholder="es. Fanano&#8230;"></div>
       <div class="fg sll-filter-group" id="sllFilterGroup" style="display:none">
-        <div style="width:1px;height:20px;background:#334155;margin-right:12px"></div>
-        <label style="color:#a78bfa">Classe SLL</label>
+        <label for="filtroSLLClasse">Classe SLL</label>
         <select id="filtroSLLClasse">
           <option value="">Tutte</option>
           <option value="A">A — Made in Italy</option>
@@ -606,30 +629,30 @@ HTML = r"""<!DOCTYPE html>
           <option value="D">D — Non specializzato</option>
         </select>
       </div>
-      <button class="btn-reset" onclick="resetFiltri()">&#8635; Azzera</button>
+      <button type="button" class="btn-reset" onclick="resetFiltri()"><svg class="ico" aria-hidden="true"><use href="#i-reset"/></svg>Azzera</button>
     </div>
     <div id="map"></div>
   </div>
-  <div class="right-panel" id="rightPanel"></div>
+  <section class="right-panel" id="rightPanel" tabindex="-1" aria-label="Dettaglio"></section>
 </div>
 <div class="table-panel">
-  <div class="table-toggle" onclick="toggleTable()">
-    <span id="tableCount">Tutte le 128 aree — clicca per espandere</span>
-    <span id="chevron">&#9650;</span>
-  </div>
+  <button type="button" class="table-toggle" id="tableToggle" aria-expanded="false" aria-controls="tableContent" onclick="toggleTable()">
+    <span id="tableCount">Elenco: tutte le 128 aree</span>
+    <svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg>
+  </button>
   <div id="tableContent" style="display:none">
     <table>
-      <thead><tr><th>Regione</th><th>Area SNAI</th><th>N. Comuni</th><th>Popolazione 2020</th><th>AI 2020</th><th>Status</th></tr></thead>
+      <thead><tr><th>Regione</th><th>Area SNAI</th><th class="num">N. Comuni</th><th class="num">Popolazione 2020</th><th>AI 2020</th><th>Status</th></tr></thead>
       <tbody id="tableBody"></tbody>
     </table>
   </div>
 </div>
 
 <!-- Info modal -->
-<div class="modal-overlay" id="infoModal" onclick="if(event.target===this)this.classList.remove('open')">
-  <div class="modal-box md">
-    <button class="modal-close" onclick="document.getElementById('infoModal').classList.remove('open')">&#x2715;</button>
-    <h2>Dashboard SNAI — Note metodologiche</h2>
+<dialog id="infoModal" class="md" aria-labelledby="infoTitle" onclick="if(event.target===this)this.close()">
+  <div>
+    <button type="button" class="modal-close" aria-label="Chiudi" onclick="document.getElementById('infoModal').close()"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+    <h2 id="infoTitle">Dashboard SNAI: note metodologiche</h2>
     <p>Questa dashboard è stata costruita combinando fonti dati ufficiali DPCoe, elaborazione GIS vettoriale e un database semantico locale per l'analisi documentale.</p>
 
     <h3>Fonti dati</h3>
@@ -667,7 +690,7 @@ HTML = r"""<!DOCTYPE html>
       <span class="tag">Leaflet.js</span><span class="tag">Chart.js</span>
     </div>
   </div>
-</div>
+</dialog>
 
 <script>
 // ── DATI ──────────────────────────────────────────────────────────────────────
@@ -701,45 +724,36 @@ function snaiLabel(dist) {
   const order = ['F','E','D','C','B','A'];
   return order.filter(k => dist[k] > 0).map(k => k+':'+dist[k]).join(' ') || '—';
 }
-function snaiColor(s) {
-  if (s==='F') return '#ef4444';
-  if (s==='E') return '#f97316';
-  if (s==='D') return '#eab308';
-  if (s==='C') return '#38bdf8';
-  return '#64748b';
-}
+// Colori: unica fonte le variabili CSS del tema. C() serve a Leaflet e Chart.js.
+const C = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+const icon = n => `<svg class="ico" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+function snaiVar(s) { return '--is-' + ('DEF'.includes(s) ? s.toLowerCase() : 'c'); }
 function snaiName(s) {
   return {F:'Ultraperiferico',E:'Periferico',D:'Intermedio',C:'Cintura',B:'Polo intercomunale',A:'Polo'}[s] || s;
 }
 const AREA_DISPLAY = {'Pre.gio': 'Terre Di Pregio'};
 function adn(a) { return AREA_DISPLAY[a] || a; }
-function statusColor(s) {
-  if (s==='SI')   return '#22c55e';
-  if (s==='CONF') return '#60a5fa';
-  if (s==='NO')   return '#f97316';
-  return '#94a3b8';
-}
+function statusVar(s) { return '--st-' + (['SI','CONF','NO'].includes(s) ? s.toLowerCase() : '1420'); }
+function statusSwatch(s) { return `<span class="sw${statusVar(s)==='--st-1420'?' dash':''}" style="--c:var(${statusVar(s)})"></span>`; }
 function statusLabel(s) {
   if (s==='SI')   return 'Finanziata 21-27';
   if (s==='CONF') return 'Confermata 14-20';
   if (s==='NO')   return 'Non finanziata 21-27';
   return 'Solo ciclo 14-20';
 }
-function statusBadge(s) {
-  if (s==='SI')   return 'si';
-  if (s==='CONF') return 'conf';
-  if (s==='NO')   return 'no';
-  return 's1420';
-}
+function statusBadge(s) { return `<span class="badge">${statusSwatch(s)}${statusLabel(s)}</span>`; }
 
 // ── MAPPA ─────────────────────────────────────────────────────────────────────
-const map = L.map('map').setView([42.5, 12.5], 6);
+const map = L.map('map', {zoomSnap:0.5});
+const vistaItalia = () => map.fitBounds([[36.5,6.6],[47.1,18.6]], {animate:false});
+vistaItalia();
 // Basemap Esri Canvas: CARTO da settembre 2026 serve tile con filigrana
 // "API KEY REQUIRED". Esri non richiede chiave, ma i suoi tile si fermano a
 // z=16 (oltre restituisce un segnaposto di 2.521 byte), quindi maxNativeZoom.
 const TILE_DARK  = 'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
 const TILE_LIGHT = 'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}';
-let tileLayer = L.tileLayer(TILE_DARK, {
+let tileLayer = L.tileLayer(TILE_LIGHT, {
   attribution:'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
   maxZoom:19, maxNativeZoom:16
 }).addTo(map);
@@ -757,13 +771,7 @@ function normalizeReg(r) {
 // divergere dal valore iniziale.
 let regionLayer = null;
 function regionStyle() {
-  const light = document.body.classList.contains('light');
-  return {
-    color:      light ? '#475569' : '#8695a8',
-    weight:     2.2,
-    fillColor:  light ? '#cbd5e1' : '#1e293b',
-    fillOpacity: 0.05
-  };
+  return { color:C('--map-region'), weight:1.8, fillColor:C('--map-region'), fillOpacity:0.04 };
 }
 
 fetch('https://raw.githubusercontent.com/openpolis/geojson-italy/master/geojson/limits_IT_regions.geojson')
@@ -778,7 +786,7 @@ fetch('https://raw.githubusercontent.com/openpolis/geojson-italy/master/geojson/
           applicaFiltri();
           map.fitBounds(layer.getBounds(),{padding:[40,40]});
         });
-        layer.on('mouseover',e=>{e.target.setStyle({fillOpacity:0.18,weight:3.4});});
+        layer.on('mouseover',e=>{e.target.setStyle({fillOpacity:0.16,weight:3});});
         layer.on('mouseout',e=>{e.target.setStyle(regionStyle());});
       }
     }).addTo(map);
@@ -799,17 +807,16 @@ let _showSLL    = false;
 
 function popupHTML(area, status) {
   const m = AREA_META[area] || {};
-  const c = statusColor(status);
   const dist = m.snai_dist;
   let snaiRow = '';
   if (dist) {
-    snaiRow = `<div class="popup-snai">AI 2020: ${snaiLabel(dist)}<span style="color:#475569"> (F=Ultra E=Peri D=Inter C=Cin)</span></div>`;
+    snaiRow = `<div class="popup-snai">AI 2020: ${snaiLabel(dist)} (F=Ultra E=Peri D=Inter C=Cin)</div>`;
   }
   return `<div class="popup-title">${adn(area)}</div>
     <div class="popup-row"><span>Regione</span><span>${m.regione||'&mdash;'}</span></div>
     <div class="popup-row"><span>Comuni</span><span>${m.n!=null?m.n:'&mdash;'}</span></div>
     <div class="popup-row"><span>Pop. 2020</span><span>${m.pop?m.pop.toLocaleString('it'):'&mdash;'}</span></div>
-    <div class="popup-row"><span>Status</span><span style="color:${c}">${statusLabel(status)}</span></div>${snaiRow}`;
+    <div class="popup-row"><span>Status</span><span>${statusBadge(status)}</span></div>${snaiRow}`;
 }
 
 // ── SLL LAYER ─────────────────────────────────────────────────────────────────
@@ -818,7 +825,7 @@ function fmt(n, dec=0) {
   return Number(n).toLocaleString('it', {maximumFractionDigits:dec});
 }
 
-const SLL_CLASS_COLORS = {A:'#f59e0b', B:'#3b82f6', C:'#10b981', D:'#94a3b8'};
+const sllVar = cod => '--sll-' + ('ABC'.includes(cod||'-') ? cod.toLowerCase() : 'd');
 const SLL_CLASS_LABELS = {
   A:'Made in Italy',
   B:'Manifatturiero pesante',
@@ -826,7 +833,7 @@ const SLL_CLASS_LABELS = {
   D:'Non specializzato'
 };
 
-function sllClassColor(cod) { return SLL_CLASS_COLORS[cod] || '#a78bfa'; }
+function sllClassColor(cod) { return C(sllVar(cod)); }
 
 function buildSLLLayer() {
   if (sllLayer) { map.removeLayer(sllLayer); sllLayer=null; }
@@ -838,7 +845,7 @@ function buildSLLLayer() {
   sllLayer = L.geoJSON({type:'FeatureCollection', features}, {
     style: f => {
       const c = sllClassColor(f.properties.cod_classe);
-      return {fillColor:c, fillOpacity:0.13, color:c, weight:1.2, dashArray:'4,5', opacity:0.75};
+      return {fillColor:c, fillOpacity:0.2, color:c, weight:1.3, dashArray:'4,4', opacity:0.9};
     },
     onEachFeature(f, layer) {
       const p = f.properties;
@@ -866,35 +873,51 @@ function buildSLLLayer() {
   updateSLLLegendCount();
 }
 
+// Unica fonte dei filtri attivi: mappa, elenco, tema e navigazione usano questa.
+function leggiFiltri() {
+  const v = id => document.getElementById(id).value;
+  return {reg:v('filtroRegione'), fin:v('filtroFin'), q:v('searchArea').toLowerCase().trim(), qc:v('searchComune').toLowerCase().trim()};
+}
+function areeFiltrate() {
+  const {reg, fin, q, qc} = leggiFiltri();
+  return AREE.filter(a =>
+    (!reg || normalizeReg(a.regione) === normalizeReg(reg)) &&
+    (!fin || a.status === fin) &&
+    (!q   || a.area.toLowerCase().includes(q) || adn(a.area).toLowerCase().includes(q)) &&
+    (!qc  || (COMUNI_BY_AREA[a.area]||[]).some(c => c.n.toLowerCase().includes(qc))));
+}
+
+function setLayerBtn(id, on) {
+  const b = document.getElementById(id);
+  b.classList.toggle('active', on); b.setAttribute('aria-pressed', on);
+}
+
 function toggleLayerSNAI() {
   _showSNAI = !_showSNAI;
-  document.getElementById('btnLayerSNAI').classList.toggle('active', _showSNAI);
+  setLayerBtn('btnLayerSNAI', _showSNAI);
   if (_showSNAI) {
-    const reg=document.getElementById('filtroRegione').value;
-    const fin=document.getElementById('filtroFin').value;
-    const q=document.getElementById('searchArea').value.toLowerCase();
-    const qc=document.getElementById('searchComune').value.toLowerCase().trim();
-    const f=AREE.filter(a=>{
-      if (reg && normalizeReg(a.regione)!==normalizeReg(reg)) return false;
-      if (fin && a.status!==fin) return false;
-      if (q  && !a.area.toLowerCase().includes(q)) return false;
-      if (qc && !(COMUNI_BY_AREA[a.area]||[]).some(c=>c.n.toLowerCase().includes(qc))) return false;
-      return true;
-    });
-    buildPolygons(f);
+    buildPolygons(areeFiltrate());
   } else {
     if (snaiLayer) { map.removeLayer(snaiLayer); snaiLayer=null; }
     clearComuniLayer();
   }
+  aggiornaLegenda();
+}
+
+// Senza un'area o una regione aperta, il pannello mostra la legenda dei layer attivi.
+function aggiornaLegenda() {
+  const dettaglioSLL = document.querySelector('#rightPanel .sll-title');
+  if (dettaglioSLL && _showSLL) return;
+  if (_navStack.length) { if (dettaglioSLL) mostraContesto(); return; }
+  if (_showSLL && !_showSNAI) showLegendSLL(); else showLegend();
 }
 
 function toggleLayerSLL() {
   _showSLL = !_showSLL;
-  document.getElementById('btnLayerSLL').classList.toggle('active', _showSLL);
+  setLayerBtn('btnLayerSLL', _showSLL);
   document.getElementById('sllFilterGroup').style.display = _showSLL ? 'flex' : 'none';
   buildSLLLayer();
-  if (_showSLL && !_showSNAI) showLegendSLL();
-  else if (!_showSLL && !_showSNAI) showLegend();
+  aggiornaLegenda();
 }
 
 function showSLLDetail(p) {
@@ -902,17 +925,10 @@ function showSLLDetail(p) {
   const invest = p.valore_aggiunto ? `${fmt(Math.round(p.valore_aggiunto/1000))} M€` : '—';
   const vaAdd  = p.va_per_addetto  ? `${fmt(p.va_per_addetto,1)} k€`  : '—';
   const retDip = p.retrib_per_dip  ? `${fmt(p.retrib_per_dip,1)} k€`  : '—';
-  const clColor = sllClassColor(p.cod_classe);
   const specHtml = p.cod_classe ? `
-    <div class="econ-section" style="border-color:${clColor}33">
-      <div class="econ-title">Specializzazione produttiva — ISTAT 2021</div>
-      <div style="display:flex;align-items:center;gap:8px;margin:8px 0">
-        <div style="width:12px;height:12px;border-radius:3px;background:${clColor};flex-shrink:0"></div>
-        <div>
-          <div style="font-size:0.7rem;font-weight:700;color:${clColor}">Classe ${p.cod_classe} — ${SLL_CLASS_LABELS[p.cod_classe]||''}</div>
-          <div style="font-size:0.65rem;color:#94a3b8;margin-top:2px">${p.cod_gruppo||''} — ${p.den_gruppo||''}</div>
-        </div>
-      </div>
+    <div class="econ-title">Specializzazione produttiva, ISTAT 2021</div>
+    <div class="spec"><span class="sw" style="--c:var(${sllVar(p.cod_classe)})"></span>
+      <div><strong>Classe ${p.cod_classe}, ${SLL_CLASS_LABELS[p.cod_classe]||''}</strong><small>${p.cod_gruppo||''} ${p.den_gruppo||''}</small></div>
     </div>` : '';
   document.getElementById('rightPanel').innerHTML = `
     <div class="rp-header"><h3>SLL 2021</h3></div>
@@ -928,11 +944,8 @@ function showSLLDetail(p) {
     </div>
     ${specHtml}
     <div class="econ-section">
-      <div class="econ-title">Risultati economici 2023 — fonte ISTAT</div>
-      <div class="econ-highlight">
-        <div class="val">${vaAdd}</div>
-        <div class="lbl">Valore Aggiunto per addetto</div>
-      </div>
+      <div class="econ-title">Risultati economici 2023, fonte ISTAT</div>
+      <div class="econ-row lead"><span class="ek">Valore aggiunto per addetto</span><span class="ev">${vaAdd}</span></div>
       <div class="econ-row"><span class="ek">Addetti</span><span class="ev">${fmt(p.addetti)}</span></div>
       <div class="econ-row"><span class="ek">Dipendenti</span><span class="ev">${fmt(p.dipendenti)}</span></div>
       <div class="econ-row"><span class="ek">Valore Aggiunto</span><span class="ev">${invest}</span></div>
@@ -962,15 +975,16 @@ function showLegendSLL() {
   const cl = document.getElementById('filtroSLLClasse').value;
   const classRows = Object.entries(SLL_CLASS_LABELS).map(([k,v]) => {
     const cnt = SLL_GEO.features.filter(f => f.properties.cod_classe === k).length;
-    const dimmed = cl && cl !== k ? 'opacity:0.35;' : '';
-    return `<div class="legend-item" style="${dimmed}"><div class="legend-dot" style="background:${SLL_CLASS_COLORS[k]}"></div><strong>${k}</strong> — ${v} <span style="color:#64748b">(${cnt})</span></div>`;
+    const dimmed = cl && cl !== k ? ' dim' : '';
+    return `<div class="legend-item${dimmed}"><span class="sw" style="--c:var(${sllVar(k)})"></span><span><strong>${k}</strong> ${v} <span class="cnt">(${cnt})</span></span></div>`;
   }).join('');
   document.getElementById('rightPanel').innerHTML = `
-    <div class="rp-header"><h3>Legenda SLL <span id="sllLegendCount" style="font-size:0.75rem;font-weight:400;color:#94a3b8">${n} SLL${cl ? ' — classe '+cl : ''}</span></h3></div>
+    <div class="rp-header"><h3>Sistemi Locali del Lavoro</h3></div>
+    <div class="stats-title" id="sllLegendCount">${n} SLL${cl ? ', classe '+cl : ''}</div>
     <div class="legend">
       ${classRows}
     </div>
-    <div style="font-size:0.65rem;color:#475569;margin-top:12px;line-height:1.6">
+    <div class="note">
       Specializzazione produttiva prevalente per SLL secondo la tassonomia ISTAT 2021 (4 classi, 17 gruppi). I SLL sono aggregazioni di comuni definite sulla base dei flussi pendolari casa-lavoro (Censimento 2021).<br><br>
       Clicca su un SLL per i dettagli.<br><br>
       Fonti: ISTAT — <em>Specializzazione produttiva prevalente dei SLL</em>, feb. 2026; <em>Risultati economici delle imprese</em>, Tavola 42, anno 2023.
@@ -982,24 +996,31 @@ function updateSLLLegendCount() {
   if (!el) return;
   const n = sllVisibleCount();
   const cl = document.getElementById('filtroSLLClasse').value;
-  el.textContent = `${n} SLL${cl ? ' — classe '+cl : ''}`;
+  el.textContent = `${n} SLL${cl ? ', classe '+cl : ''}`;
   // aggiorna opacità righe
-  el.closest('.rp-header').parentElement.querySelectorAll('.legend-item').forEach((row, i) => {
+  el.parentElement.querySelectorAll('.legend-item').forEach((row, i) => {
     const k = Object.keys(SLL_CLASS_LABELS)[i];
-    row.style.opacity = (cl && cl !== k) ? '0.35' : '1';
+    row.classList.toggle('dim', !!cl && cl !== k);
   });
 }
 
 function buildPolygons(aree) {
   if (snaiLayer) { map.removeLayer(snaiLayer); snaiLayer=null; }
+  if (!_showSNAI) return;
   const areaSet = new Set(aree.map(a=>a.area));
   const filtered = {type:'FeatureCollection', features: SNAI_GEO.features.filter(f=>areaSet.has(f.properties.area))};
-  const _light = document.body.classList.contains('light');
+  const edge = C('--map-edge'), hov = C('--map-hover'), col = {};
+  ['SI','CONF','NO','1420'].forEach(k => { col[k] = C(statusVar(k)); });
   snaiLayer = L.geoJSON(filtered, {
-    style: f => ({fillColor:statusColor(f.properties.status), fillOpacity:0.52, color:_light?'#94a3b8':'#0f172a', weight:0.8, opacity:1}),
+    style: f => {
+      const st = f.properties.status, c = col[st] || col['1420'];
+      return st === '1420'
+        ? {fillColor:c, fillOpacity:0.45, color:c, weight:1.6, dashArray:'4,3', opacity:1}
+        : {fillColor:c, fillOpacity:0.78, color:edge, weight:0.9, dashArray:null, opacity:1};
+    },
     onEachFeature(f, layer) {
       layer.on('click', () => { showArea(f.properties.area); });
-      layer.on('mouseover', e => { e.target.setStyle({fillOpacity:0.8,weight:1.8,color:document.body.classList.contains('light')?'#1e293b':'#f1f5f9'}); e.target.bringToFront(); });
+      layer.on('mouseover', e => { e.target.setStyle({fillOpacity:0.92,weight:2,color:hov}); e.target.bringToFront(); });
       layer.on('mouseout', e => { snaiLayer.resetStyle(e.target); });
     }
   }).addTo(map);
@@ -1016,20 +1037,24 @@ function clearComuniLayer() {
 
 function showLegend() {
   _navStack = [];
+  map.closePopup();
   clearComuniLayer();
   document.getElementById('rightPanel').innerHTML = `
-    <div class="rp-header"><h3>Legenda</h3></div>
+    <div class="stats-title">Italia</div>
+    <p class="sub-line">Clicca su un'area per vedere i comuni. Clicca su una regione per filtrare e zoomare.</p>
+    <div class="s-section-title">Legenda</div>
     <div class="legend">
-      <div class="legend-item"><div class="legend-dot" style="background:#22c55e"></div>Finanziate 21-27 (43 aree, KPI_SI_N comuni)</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#60a5fa"></div>Confermate 14-20 (67 aree, KPI_CONF_N comuni)</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#f97316"></div>Non finanziate 21-27 (13 aree, KPI_NO_N comuni)</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#94a3b8"></div>Solo ciclo 14-20 — non confermate (5 aree)</div>
-      ${_showSLL ? '<div class="legend-item" style="margin-top:6px;padding-top:6px;border-top:1px solid #334155"><div class="legend-dot" style="background:#a78bfa;opacity:.8"></div>Sistemi Locali del Lavoro 2021 (515)</div>' : ''}
-      <div style="font-size:0.65rem;color:#475569;margin-top:8px;line-height:1.5">Perimetri esatti da confini comunali ISTAT. Clicca su un'area per vedere i comuni. Clicca su una regione per filtrare e zoomare.</div>
+      <div class="legend-item">${statusSwatch('SI')}<span>Finanziate 21-27 <span class="cnt">(43 aree, KPI_SI_N comuni)</span></span></div>
+      <div class="legend-item">${statusSwatch('CONF')}<span>Confermate 14-20 <span class="cnt">(67 aree, KPI_CONF_N comuni)</span></span></div>
+      <div class="legend-item">${statusSwatch('NO')}<span>Non finanziate 21-27 <span class="cnt">(13 aree, KPI_NO_N comuni)</span></span></div>
+      <div class="legend-item">${statusSwatch('1420')}<span>Solo ciclo 14-20, non confermate <span class="cnt">(5 aree)</span></span></div>
+      ${_showSLL ? `<div class="s-section-title">Sistemi Locali del Lavoro 2021 (515)</div>` + Object.entries(SLL_CLASS_LABELS).map(([k,v]) => `<div class="legend-item"><span class="sw" style="--c:var(${sllVar(k)})"></span><span><strong>${k}</strong> ${v}</span></div>`).join('') : ''}
+      <p class="note">Perimetri esatti da confini comunali ISTAT.<br>Fonti: DPCoe, ISTAT Mappa AI 2020, confini comunali openpolis/geojson-italy.</p>
     </div>`;
 }
 
 function showRegion(aree, reg, fin, q) {
+  map.closePopup();
   clearComuniLayer();
   _navStack = [{level:'region', aree, reg, fin, q}];
   const totalComuni = aree.reduce((s,a)=>(s+(a.n||0)),0);
@@ -1039,10 +1064,10 @@ function showRegion(aree, reg, fin, q) {
   const popStr = totalPop>0 ? `<div class="s-kpi"><span class="val">${(totalPop/1000).toFixed(0)}k</span><span class="lbl">Pop. 2020</span></div>` : '';
   const regStr = !reg ? `<div class="s-kpi"><span class="val">${new Set(aree.map(a=>a.regione)).size}</span><span class="lbl">Regioni</span></div>` : '';
   const extraRow = (popStr||regStr) ? `<div class="s-kpi-row">${popStr}${regStr}</div>` : '';
-  const itemsHtml = aree.map(a=>`<div class="list-item clickable" onclick="showArea('${a.area.replace(/'/g,"\\'")}')">
-    <div class="i-name" style="color:${statusColor(a.status)}">${adn(a.area)}</div>
-    <div class="i-meta">${[a.n!=null?a.n+' comuni':null, a.pop?(a.pop/1000).toFixed(0)+'k ab.':null].filter(x=>x).join(' · ')}</div>
-  </div>`).join('');
+  const itemsHtml = aree.map(a=>`<button type="button" class="list-item" onclick="showArea('${a.area.replace(/'/g,"\\'")}')">
+    <span class="i-name">${statusSwatch(a.status)}${adn(a.area)}</span>
+    <span class="i-meta">${[a.n!=null?a.n+' comuni':null, a.pop?(a.pop/1000).toFixed(0)+'k ab.':null].filter(x=>x).join(' · ')}</span>
+  </button>`).join('');
   document.getElementById('rightPanel').innerHTML = `
     <div class="rp-header"><h3>${section}</h3></div>
     <div class="stats-title">${title}</div>
@@ -1051,8 +1076,8 @@ function showRegion(aree, reg, fin, q) {
       <div class="s-kpi"><span class="val">${totalComuni>0?totalComuni.toLocaleString('it'):'—'}</span><span class="lbl">Comuni</span></div>
     </div>
     ${extraRow}
-    <div class="s-section-title">Aree — clicca per i comuni</div>
-    <div class="item-list">${itemsHtml}</div>`;
+    <div class="s-section-title">Aree</div>
+    <div class="item-list">${itemsHtml || '<p class="note">Nessuna area corrisponde ai filtri. Modifica la ricerca o usa Azzera.</p>'}</div>`;
 }
 
 function comuneTooltipHTML(c, areaName) {
@@ -1067,19 +1092,7 @@ function comuneTooltipHTML(c, areaName) {
     rows.map(([k,v]) => `<div class="ct-row"><span>${k}</span><span>${v}</span></div>`).join('');
 }
 
-const SEV_DARK = {
-  critico: {bg:'#2d0505', txt:'#fca5a5', brd:'#7f1d1d'},
-  limitato:{bg:'#2d1b00', txt:'#fcd34d', brd:'#78350f'},
-  ok:      {bg:'#022c16', txt:'#6ee7b7', brd:'#065f46'},
-  nd:      {bg:'#1e293b', txt:'#475569', brd:'#334155'},
-};
-const SEV_LIGHT = {
-  critico: {bg:'#fee2e2', txt:'#b91c1c', brd:'#fca5a5'},
-  limitato:{bg:'#fef3c7', txt:'#b45309', brd:'#fcd34d'},
-  ok:      {bg:'#dcfce7', txt:'#15803d', brd:'#86efac'},
-  nd:      {bg:'#f1f5f9', txt:'#94a3b8', brd:'#e2e8f0'},
-};
-const SEV_LABELS = {critico:'CRITICO', limitato:'LIMITATO', ok:'OK', nd:'N.D.'};
+const SEV_LABELS = {critico:'Critico', limitato:'Limitato', ok:'OK', nd:'N.D.'};
 
 function accSev(k, v) {
   if (!ACC_DATA || !ACC_DATA.soglie || !ACC_DATA.soglie[k]) return 'nd';
@@ -1093,23 +1106,16 @@ function accSev(k, v) {
 function accGrid(vals, extraNote) {
   if (!vals || !ACC_DATA || !ACC_DATA.indicatori) return '';
   const inds = ACC_DATA.indicatori;
-  const _light = document.body.classList.contains('light');
-  const SEV = _light ? SEV_LIGHT : SEV_DARK;
-  const cards = Object.keys(inds).map(k => {
+  const rows = Object.keys(inds).map(k => {
     const v = vals[k];
     const sev = accSev(k, v);
-    const c = SEV[sev];
-    const valStr = (v !== undefined && v !== null) ? v.toFixed(1) : '—';
-    return `<div class="acc-card" style="background:${c.bg};border-color:${c.brd}">
-      <div class="acc-card-val" style="color:${c.txt}">${valStr}</div>
-      <div class="acc-card-name">${inds[k].label}</div>
-      <div class="acc-card-sev" style="color:${c.txt}">${SEV_LABELS[sev]}</div>
-    </div>`;
+    const valStr = (v !== undefined && v !== null) ? v.toFixed(1).replace('.', ',') : '—';
+    return `<tr><th scope="row">${inds[k].label}</th><td class="v">${valStr}</td><td class="s ${sev}"><span><i class="acc-dot ${sev}"></i>${SEV_LABELS[sev]}</span></td></tr>`;
   }).join('');
   return `<div class="acc-section">
-    <div class="econ-title">Accessibilita ai servizi &mdash; 30 min in auto</div>
-    <div class="acc-grid">${cards}</div>
-    <div class="acc-note">Media strutture raggiungibili per cella H3 r8 (~0.7 km&sup2;), isocrone 30 min trasporto privato con traffico. Fonte: MCP hex-intelligence (OvertureMaps + strutture sanitarie), snapshot 2021.${extraNote ? ' ' + extraNote : ''}</div>
+    <div class="econ-title">Accessibilità ai servizi, 30 min in auto</div>
+    <table class="acc-table"><tbody>${rows}</tbody></table>
+    <div class="note">Media strutture raggiungibili per cella H3 r8 (~0.7 km&sup2;), isocrone 30 min trasporto privato con traffico. Fonte: MCP hex-intelligence (OvertureMaps + strutture sanitarie), snapshot 2021.${extraNote ? ' ' + extraNote : ''}</div>
   </div>`;
 }
 
@@ -1117,17 +1123,20 @@ function accDots(procom) {
   if (!procom || !ACC_DATA || !ACC_DATA.comuni) return '';
   const vals = ACC_DATA.comuni[procom];
   if (!vals) return '';
-  const _light = document.body.classList.contains('light');
-  const SEV = _light ? SEV_LIGHT : SEV_DARK;
   const inds = ACC_DATA.indicatori;
   const dots = Object.keys(inds).map(k => {
     const v = vals[k];
     const sev = accSev(k, v);
-    const col = SEV[sev].txt;
-    const tip = inds[k].label + ': ' + (v !== undefined ? v.toFixed(1) : 'N.D.');
-    return `<span class="acc-dot" style="background:${col}" title="${tip}"></span>`;
+    const tip = inds[k].label + ': ' + (v != null ? v.toFixed(1).replace('.', ',') + ', ' + SEV_LABELS[sev] : 'N.D.');
+    return `<i class="acc-dot ${sev}" title="${tip}"></i>`;
   }).join('');
-  return `<div class="acc-dots">${dots}</div>`;
+  return `<span class="acc-dots">${dots}</span>`;
+}
+
+function comuneStyle(f) {
+  const cf = CAPOFILA_COMUNE[f.properties.area];
+  if (cf && f.properties.comune === cf) return { fillOpacity:0.75, fillColor:C('--cf'), color:C('--map-comune'), weight:2, opacity:1, dashArray:null };
+  return { fillOpacity:0.02, fillColor:C('--map-comune'), color:C('--map-comune'), weight:0.9, dashArray:'3,4', opacity:0.75 };
 }
 
 function showArea(areaName) {
@@ -1135,18 +1144,13 @@ function showArea(areaName) {
   clearComuniLayer();
   const areaFeatures = COMUNI_GEO.features.filter(f => f.properties.area === areaName);
   const cfComune = CAPOFILA_COMUNE[areaName];
-  const _light = document.body.classList.contains('light');
   const comuni = COMUNI_BY_AREA[areaName] || [];
   const comuniMap = {};
   comuni.forEach(c => { comuniMap[c.n] = c; });
 
   if (areaFeatures.length > 0) {
     comuniLayer = L.geoJSON({type:'FeatureCollection', features: areaFeatures}, {
-      style: f => {
-        const isCf = cfComune && f.properties.comune === cfComune;
-        if (isCf) return { fillOpacity:0.35, fillColor:'#fbbf24', color:'#fbbf24', weight:2, opacity:0.95 };
-        return { fillOpacity:0.04, fillColor:_light?'#475569':'#ffffff', color:_light?'#475569':'#ffffff', weight:0.9, dashArray:'3,5', opacity:0.6 };
-      },
+      style: comuneStyle,
       onEachFeature(f, layer) {
         const c = comuniMap[f.properties.comune] || {n: f.properties.comune};
         const isCf = cfComune && f.properties.comune === cfComune;
@@ -1154,8 +1158,8 @@ function showArea(areaName) {
           {sticky:true, opacity:1, className:'comune-tooltip'});
         layer.on('mouseover', e => {
           e.target.setStyle(isCf
-            ? {fillOpacity:0.6, weight:2.5}
-            : {fillOpacity:0.22, weight:1.5, color:_light?'#1e293b':'#e2e8f0', dashArray:null});
+            ? {fillOpacity:0.9, weight:3}
+            : {fillOpacity:0.25, weight:2, dashArray:null});
           e.target.bringToFront();
         });
         layer.on('mouseout', e => { comuniLayer.resetStyle(e.target); });
@@ -1166,9 +1170,11 @@ function showArea(areaName) {
       }
     }).addTo(map);
     const bounds = comuniLayer.getBounds();
-    map.fitBounds(bounds, {padding:[50,50]});
+    // Il popup richiede spazio sopra l'area: su mappa bassa si omette (i dati sono nel pannello).
+    const alta = map.getSize().y >= 420;
+    map.fitBounds(bounds, alta ? {paddingTopLeft:[40,200], paddingBottomRight:[40,30]} : {padding:[15,15]});
     const areaStatus = (AREE.find(a => a.area === areaName) || {}).status || '';
-    L.popup({closeButton:true, className:'area-popup', maxWidth:230, autoPan:false})
+    if (alta) L.popup({closeButton:true, className:'area-popup', maxWidth:230, autoPan:false})
       .setLatLng(L.latLng(bounds.getNorth(), bounds.getCenter().lng))
       .setContent(popupHTML(areaName, areaStatus))
       .openOn(map);
@@ -1179,17 +1185,17 @@ function showArea(areaName) {
   const dist = m.snai_dist;
   const cf = CAPOFILA[areaName];
   const backBtn = _navStack.length > 0
-    ? `<button class="btn-back" onclick="goBack()">&#8592;</button>`
+    ? `<button type="button" class="btn-back" onclick="goBack()">${icon('back')}Indietro</button>`
     : '';
   const cfHtml = cf
-    ? `<div class="capofila-row"><span class="capofila-lbl">Capofila</span><span class="capofila-val">${cf}</span></div>`
+    ? `<div class="capofila-row">Capofila: <span class="capofila-val">${cf}</span></div>`
     : '';
   let snaiHtml = '';
   if (dist) {
     const items = ['F','E','D','C'].filter(k=>dist[k]>0)
-      .map(k=>`<div class="legend-item"><div class="legend-dot" style="background:${snaiColor(k)}"></div>${snaiName(k)}: ${dist[k]}</div>`)
+      .map(k=>`<div class="legend-item"><span class="sw" style="--c:var(${snaiVar(k)})"></span><span>${snaiName(k)}: <strong>${dist[k]}</strong></span></div>`)
       .join('');
-    snaiHtml = `<div class="s-section-title">Classificazione AI 2020</div><div class="legend" style="margin-bottom:8px">${items}</div>`;
+    snaiHtml = `<div class="s-section-title">Classificazione AI 2020</div><div class="legend">${items}</div>`;
   }
   const sortedComuni = cfComune
     ? [...comuni].sort((a,b) => a.n===cfComune ? -1 : b.n===cfComune ? 1 : 0)
@@ -1197,24 +1203,25 @@ function showArea(areaName) {
   const comuniHtml = sortedComuni.length > 0
     ? sortedComuni.map(c => {
         const isCf = cfComune && c.n === cfComune;
-        return `<div class="comune-item${isCf?' is-capofila':''}" onclick="showComuneDetail('${c.pc}')">
-        <div class="c-name">${c.n}${isCf?'<span class="capofila-badge">CAPOFILA</span>':''}${c.p?` <span style="color:#475569">(${c.p})</span>`:''}</div>
-        <div class="c-meta">${[c.pop?c.pop.toLocaleString('it')+' ab.':null, c.s?snaiName(c.s):null].filter(x=>x).join(' · ')}</div>
+        return `<button type="button" class="comune-item" onclick="showComuneDetail('${c.pc}')">
+        <span class="c-name"><span>${c.n}${c.p?` <span class="prov">(${c.p})</span>`:''}</span>${isCf?'<span class="capofila-badge">Capofila</span>':''}</span>
+        <span class="c-meta">${[c.pop?c.pop.toLocaleString('it')+' ab.':null, c.s?snaiName(c.s):null].filter(x=>x).join(' · ')}</span>
         ${accDots(c.pc)}
-      </div>`;
+      </button>`;
       }).join('')
-    : `<div style="font-size:0.7rem;color:#475569;padding:6px 0">Dati comuni non disponibili per questa area.</div>`;
+    : `<div class="note">Dati comuni non disponibili per questa area.</div>`;
   _navStack.push({level:'area', areaName});
   document.getElementById('rightPanel').innerHTML = `
     <div class="rp-header">${backBtn}<h3>Area</h3></div>
-    <div class="stats-title" style="color:${statusColor(m.status||'')}">${adn(areaName)}</div>
+    <div class="stats-title">${adn(areaName)}</div>
+    <div class="status-line">${statusBadge(m.status||'')}</div>
     <div class="s-kpi-row">
       <div class="s-kpi"><span class="val">${comuni.length>0?comuni.length:(m.n||'—')}</span><span class="lbl">Comuni</span></div>
       <div class="s-kpi"><span class="val">${totalPop>0?(totalPop/1000).toFixed(0)+'k':m.pop?(m.pop/1000).toFixed(0)+'k':'—'}</span><span class="lbl">Pop. 2020</span></div>
     </div>
     ${cfHtml}${snaiHtml}
     <div class="s-section-title">Comuni (${comuni.length>0?comuni.length:(m.n||'?')})</div>
-    ${comuni.some(c=>ACC_DATA.comuni&&ACC_DATA.comuni[c.pc])?`<div style="font-size:0.6rem;color:#475569;margin-bottom:4px;display:flex;align-items:center;gap:4px"><span class="acc-dot" style="background:#fca5a5"></span>critico <span class="acc-dot" style="background:#fcd34d;margin-left:4px"></span>limitato <span class="acc-dot" style="background:#6ee7b7;margin-left:4px"></span>ok &nbsp;(accessibilita 30 min)</div>`:''}
+    ${comuni.some(c=>ACC_DATA.comuni&&ACC_DATA.comuni[c.pc])?`<div class="acc-key"><span>Accessibilità 30 min:</span><span><i class="acc-dot critico"></i>critico</span><span><i class="acc-dot limitato"></i>limitato</span><span><i class="acc-dot"></i>ok</span></div>`:''}
     <div class="item-list">${comuniHtml}</div>`;
 }
 
@@ -1226,14 +1233,14 @@ function showComuneDetail(pc) {
   }
   if (!c) return;
   _navStack.push({level:'comune', pc, areaName});
-  const backBtn = `<button class="btn-back" onclick="goBack()">&#8592;</button>`;
-  const snaiClass = c.s ? `${c.s} &mdash; ${snaiName(c.s)}` : '&mdash;';
+  const backBtn = `<button type="button" class="btn-back" onclick="goBack()">${icon('back')}Indietro</button>`;
+  const snaiClass = c.s ? `${c.s}, ${snaiName(c.s)}` : '&mdash;';
   const accSection = accGrid(ACC_DATA.comuni && ACC_DATA.comuni[pc]);
   document.getElementById('rightPanel').innerHTML = `
     <div class="rp-header">${backBtn}<h3>Comune</h3></div>
     <div class="stats-title">${c.n}</div>
-    <div style="font-size:0.7rem;color:#64748b;margin-bottom:10px">
-      Area: <span style="color:#a78bfa;cursor:pointer" onclick="goBack()">${adn(areaName)}</span>${c.p ? ` &middot; Prov.&nbsp;${c.p}` : ''}
+    <div class="sub-line">
+      Area: <button type="button" class="link" onclick="goBack()">${adn(areaName)}</button>${c.p ? ` &middot; Prov.&nbsp;${c.p}` : ''}
     </div>
     <div class="s-kpi-row">
       <div class="s-kpi"><span class="val">${c.pop ? c.pop.toLocaleString('it') : '&mdash;'}</span><span class="lbl">Pop. 2020</span></div>
@@ -1241,80 +1248,104 @@ function showComuneDetail(pc) {
     </div>
     <div class="s-kpi-row">
       <div class="s-kpi"><span class="val">${c.min != null ? c.min + ' min' : '&mdash;'}</span><span class="lbl">Polo pi&ugrave; vicino</span></div>
-      <div class="s-kpi" style="min-width:0"><span class="val" style="font-size:0.72rem;white-space:normal;line-height:1.3">${snaiClass}</span><span class="lbl">Classe ISTAT AI</span></div>
+      <div class="s-kpi"><span class="val txt">${snaiClass}</span><span class="lbl">Classe ISTAT AI</span></div>
     </div>
-    ${accSection || '<div style="font-size:0.65rem;color:#475569;margin-top:10px">Dati accessibilit&agrave; non disponibili per questo comune.</div>'}`;
+    ${accSection || '<div class="note">Dati accessibilit&agrave; non disponibili per questo comune.</div>'}`;
 }
 
 function goBack() {
   _navStack.pop();
-  if (_navStack.length === 0) {
-    const reg=document.getElementById('filtroRegione').value;
-    const fin=document.getElementById('filtroFin').value;
-    const q=document.getElementById('searchArea').value.toLowerCase();
-    if (!reg && !fin && !q) { showLegend(); return; }
-    const f=AREE.filter(a=>(!reg||normalizeReg(a.regione)===normalizeReg(reg))&&(!fin||a.status===fin)&&(!q||a.area.toLowerCase().includes(q)));
-    showRegion(f, reg, fin, q);
-  } else {
-    const ctx = _navStack[_navStack.length-1];
-    _navStack.pop();
-    if (ctx.level === 'area') {
-      showArea(ctx.areaName);
-    } else {
-      showRegion(ctx.aree, ctx.reg, ctx.fin, ctx.q);
-    }
-  }
+  mostraContesto();
+}
+
+// Ridisegna il livello in cima alla navigazione (o la vista filtrata, o la legenda).
+function mostraContesto() {
+  const ctx = _navStack.pop();
+  if (!ctx) {
+    const {reg, fin, q, qc} = leggiFiltri();
+    if (reg || fin || q || qc) showRegion(areeFiltrate(), reg, fin, q||qc); else showLegend();
+  } else if (ctx.level === 'comune') showComuneDetail(ctx.pc);
+  else if (ctx.level === 'area') showArea(ctx.areaName);
+  else showRegion(ctx.aree, ctx.reg, ctx.fin, ctx.q);
 }
 
 showLegend();
+
+// A ogni nuovo contenuto il pannello riparte dall'alto (su mobile torna in vista).
+new MutationObserver(() => {
+  const p = document.getElementById('rightPanel');
+  p.scrollTop = 0;
+  // Se il pulsante premuto non esiste piu', il focus resta nel pannello.
+  if (document.activeElement === document.body) (p.querySelector('.btn-back') || p).focus({preventScroll:true});
+  if (innerWidth <= 760 && p.getBoundingClientRect().top < 0) p.scrollIntoView();
+}).observe(document.getElementById('rightPanel'), {childList:true});
 
 // ── GRAFICI ───────────────────────────────────────────────────────────────────
 const regioniConti={};
 AREE.forEach(a=>{regioniConti[a.regione]=(regioniConti[a.regione]||0)+1;});
 const regSorted=Object.entries(regioniConti).sort((a,b)=>b[1]-a[1]);
-new Chart(document.getElementById('chartRegioni'),{type:'bar',data:{
-  labels:regSorted.map(([r])=>r.replace('Emilia-Romagna','Em.-Rom.').replace('Friuli-Venezia Giulia','FVG').replace("Valle d'Aosta",'VdA').replace('PA Bolzano','PABz').replace('PA Trento','PATn')),
-  datasets:[{data:regSorted.map(([,n])=>n),backgroundColor:regSorted.map(([r])=>{
-    const all=AREE.filter(a=>a.regione===r);const si=all.filter(a=>a.status==='SI').length;
-    if(si===all.length) return '#22c55e88';if(si===0) return '#60a5fa88';return '#a78bfa88';
-  }),borderColor:'#334155',borderWidth:1,borderRadius:3}]
+Chart.defaults.font.family="'Titillium Web','Segoe UI',sans-serif";
+Chart.defaults.font.size=12;
+Chart.defaults.animation=false;
+const STATI=['SI','CONF','NO','1420'];
+const chartRegioni=new Chart(document.getElementById('chartRegioni'),{type:'bar',data:{
+  labels:regSorted.map(([r])=>r.replace('Friuli-Venezia Giulia','Friuli-V. G.')),
+  datasets:STATI.map(k=>({label:statusLabel(k),data:regSorted.map(([r])=>AREE.filter(a=>a.regione===r&&a.status===k).length),barPercentage:.8,categoryPercentage:.9}))
 },options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
-  plugins:{legend:{display:false}},
-  scales:{x:{ticks:{color:'#64748b',font:{size:8}},grid:{color:'#1e293b'}},y:{ticks:{color:'#94a3b8',font:{size:8}},grid:{display:false}}}}});
+  interaction:{mode:'index',axis:'y',intersect:false},
+  plugins:{legend:{display:false},tooltip:{filter:i=>i.raw>0}},
+  scales:{x:{stacked:true,ticks:{precision:0},border:{display:false}},y:{stacked:true,ticks:{autoSkip:false},grid:{display:false}}}}});
 
-new Chart(document.getElementById('chartCicli'),{type:'bar',data:{
-  labels:['Finanz.\n21-27','Conf.\n14-20','Non\nfinanz.'],
-  datasets:[{label:'N. Comuni',data:[KPI_SI_INT,KPI_CONF_INT,KPI_NO_INT],backgroundColor:['#22c55e88','#60a5fa88','#f9731688'],borderWidth:0,borderRadius:4}]
+const chartCicli=new Chart(document.getElementById('chartCicli'),{type:'bar',data:{
+  labels:[['Finanziate','21-27'],['Confermate','14-20'],['Non','finanziate']],
+  datasets:[{label:'N. Comuni',data:[KPI_SI_INT,KPI_CONF_INT,KPI_NO_INT],borderRadius:3,barPercentage:.7}]
 },options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
-  scales:{x:{ticks:{color:'#64748b',font:{size:9}},grid:{display:false}},y:{ticks:{color:'#64748b',font:{size:9}},grid:{color:'#1e293b'}}}}});
+  scales:{x:{grid:{display:false}},y:{ticks:{maxTicksLimit:5},border:{display:false}}}}});
+
+function temaGrafici(){
+  const col=STATI.map(k=>C(statusVar(k)));
+  chartRegioni.data.datasets.forEach((d,i)=>{d.backgroundColor=col[i];});
+  chartCicli.data.datasets[0].backgroundColor=col.slice(0,3);
+  [chartRegioni,chartCicli].forEach(c=>{
+    Object.values(c.options.scales).forEach(s=>{s.ticks.color=C('--ink2');s.grid.color=C('--line');});
+    c.update();
+  });
+}
+document.fonts.load("12px 'Titillium Web'").then(temaGrafici,temaGrafici);
 
 // ── FILTRI ────────────────────────────────────────────────────────────────────
 const regioni=[...new Set(AREE.map(a=>a.regione))].sort();
 const sel=document.getElementById('filtroRegione');
 regioni.forEach(r=>{const o=document.createElement('option');o.value=r;o.textContent=r;sel.appendChild(o);});
 
+function syncStati(){
+  const v=document.getElementById('filtroFin').value;
+  const box=document.getElementById('statusKeys');
+  box.classList.toggle('has-sel',!!v);
+  box.querySelectorAll('.status-key').forEach(b=>b.setAttribute('aria-pressed',b.dataset.status===v));
+}
+document.getElementById('statusKeys').addEventListener('click',e=>{
+  const b=e.target.closest('.status-key'); if(!b) return;
+  const s=document.getElementById('filtroFin');
+  s.value=s.value===b.dataset.status?'':b.dataset.status;
+  applicaFiltri();
+});
+
 function applicaFiltri(){
-  const reg=document.getElementById('filtroRegione').value;
-  const fin=document.getElementById('filtroFin').value;
-  const q=document.getElementById('searchArea').value.toLowerCase();
-  const qc=document.getElementById('searchComune').value.toLowerCase().trim();
-  const f=AREE.filter(a=>{
-    if (reg && normalizeReg(a.regione)!==normalizeReg(reg)) return false;
-    if (fin && a.status!==fin) return false;
-    if (q  && !a.area.toLowerCase().includes(q)) return false;
-    if (qc && !(COMUNI_BY_AREA[a.area]||[]).some(c=>c.n.toLowerCase().includes(qc))) return false;
-    return true;
-  });
-  buildPolygons(f); renderTable(f);
-  document.getElementById('tableCount').textContent=`${f.length} area${f.length!==1?'e':''} — clicca per espandere`;
+  syncStati();
+  const {reg, fin, q, qc} = leggiFiltri();
+  const f = areeFiltrate();
+  buildPolygons(f); renderTable(f); map.invalidateSize({animate:false});
+  document.getElementById('tableCount').textContent=`Elenco: ${f.length} ${f.length===1?'area':'aree'}`;
   if (!reg && !fin && !q && !qc) { showLegend(); }
   else if (f.length === 1) { showArea(f[0].area); }
   else { showRegion(f, reg, fin, q||qc); }
 }
 function resetFiltri(){
   ['filtroRegione','filtroFin','searchArea','searchComune','filtroSLLClasse'].forEach(id=>{document.getElementById(id).value='';});
-  buildPolygons(AREE); renderTable(AREE); map.setView([42.5,12.5],6);
-  document.getElementById('tableCount').textContent='Tutte le 128 aree — clicca per espandere';
+  syncStati();
+  buildPolygons(AREE); buildSLLLayer(); renderTable(AREE); map.invalidateSize({animate:false}); vistaItalia();
+  document.getElementById('tableCount').textContent='Elenco: tutte le 128 aree';
   showLegend();
 }
 ['filtroRegione','filtroFin'].forEach(id=>document.getElementById(id).addEventListener('change',applicaFiltri));
@@ -1325,36 +1356,46 @@ document.getElementById('searchComune').addEventListener('input',applicaFiltri);
 // ── TABELLA ───────────────────────────────────────────────────────────────────
 function renderTable(aree){
   document.getElementById('tableBody').innerHTML=aree.map(a=>`<tr>
-    <td>${a.regione}</td><td>${a.area}</td>
-    <td style="text-align:center">${a.n!=null?a.n:'&mdash;'}</td>
-    <td style="text-align:right">${a.pop?a.pop.toLocaleString('it'):'&mdash;'}</td>
-    <td style="font-size:0.7rem;color:#94a3b8">${snaiLabel(a.snai_dist)}</td>
-    <td><span class="badge ${statusBadge(a.status)}">${statusLabel(a.status)}</span></td>
+    <td>${a.regione}</td><td>${adn(a.area)}</td>
+    <td class="num">${a.n!=null?a.n:'&mdash;'}</td>
+    <td class="num">${a.pop?a.pop.toLocaleString('it'):'&mdash;'}</td>
+    <td>${snaiLabel(a.snai_dist)}</td>
+    <td>${statusBadge(a.status)}</td>
   </tr>`).join('');
 }
 renderTable(AREE);
 
 let tableOpen=false;
-function toggleTable(){tableOpen=!tableOpen;document.getElementById('tableContent').style.display=tableOpen?'block':'none';document.getElementById('chevron').textContent=tableOpen?'▼':'▲';}
+function toggleTable(){tableOpen=!tableOpen;document.getElementById('tableContent').style.display=tableOpen?'block':'none';document.getElementById('tableToggle').setAttribute('aria-expanded',tableOpen);map.invalidateSize();}
 
 // ── TEMA ──────────────────────────────────────────────────────────────────────
 function toggleTheme() {
-  const isLight = document.body.classList.toggle('light');
-  document.getElementById('btnTheme').textContent = isLight ? '🌙' : '☀';
-  tileLayer.setUrl(isLight ? TILE_LIGHT : TILE_DARK);
+  const dark = !isDark();
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const b = document.getElementById('btnTheme'), t = dark ? 'Tema chiaro' : 'Tema scuro';
+  b.innerHTML = `${icon(dark ? 'sun' : 'moon')}<span class="txt">${t}</span>`;
+  b.setAttribute('aria-label', 'Passa al ' + t.toLowerCase());
+  tileLayer.setUrl(dark ? TILE_DARK : TILE_LIGHT);
   if (regionLayer) regionLayer.setStyle(regionStyle());
-  localStorage.setItem('snai-theme', isLight ? 'light' : 'dark');
-  const reg=document.getElementById('filtroRegione').value;
-  const fin=document.getElementById('filtroFin').value;
-  const q=document.getElementById('searchArea').value.toLowerCase();
-  const f=AREE.filter(a=>(!reg||normalizeReg(a.regione)===normalizeReg(reg))&&(!fin||a.status===fin)&&(!q||a.area.toLowerCase().includes(q)));
-  if (_showSNAI) buildPolygons(f);
+  localStorage.setItem('snai-theme', dark ? 'dark' : 'light');
+  buildPolygons(areeFiltrate());
   if (_showSLL)  buildSLLLayer();
+  if (comuniLayer) { comuniLayer.setStyle(comuneStyle); comuniLayer.bringToFront(); }
+  temaGrafici();
 }
-if (localStorage.getItem('snai-theme') === 'light') toggleTheme();
+if (localStorage.getItem('snai-theme') === 'dark') toggleTheme();
 </script>
 </body>
 </html>"""
+
+# ── Font incorporati (Titillium Web, licenza OFL in assets/fonts) ──────────────
+import base64
+FONT_CSS = ''
+for w in (400, 600, 700):
+    with open(R('assets', 'fonts', f'titillium-web-{w}.woff2'), 'rb') as f:
+        b64 = base64.b64encode(f.read()).decode()
+    FONT_CSS += f"@font-face {{ font-family:'Titillium Web'; font-weight:{w}; font-display:swap; src:url(data:font/woff2;base64,{b64}) format('woff2'); }}\n  "
+HTML = HTML.replace('FONT_CSS_PLACEHOLDER', FONT_CSS)
 
 # ── Inject computed data ───────────────────────────────────────────────────────
 def fmt_n(n):
