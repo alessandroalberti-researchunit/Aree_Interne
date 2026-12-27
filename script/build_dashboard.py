@@ -578,7 +578,9 @@ const TEMI = ['mediterraneo','appennino'];
     .filter-bar { display:grid; grid-template-columns:1fr 1fr; padding:12px 14px; }
     .btn-reset { grid-column:1/-1; }
     .leaflet-bottom .chiave { margin-bottom:46px; }
-    .scelta-layer { grid-auto-flow:row; grid-template-columns:auto auto; }
+    .scelta-layer { grid-auto-flow:row; grid-template-columns:repeat(6, auto); }
+    .scelta-layer .btn-layer { grid-column:span 2; padding-inline:9px; }
+    .scelta-layer .btn-layer:nth-child(n+4) { grid-column:span 3; }
     .fg select, .fg input, .btn-layer, .btn-reset { height:44px; font-size:1rem; }
     .right-panel { height:auto; border:0; border-top:1px solid var(--line); }
     .btn-back { height:44px; padding-right:14px; }
@@ -586,6 +588,10 @@ const TEMI = ['mediterraneo','appennino'];
     .sidebar-section:nth-child(2) { border-top:1px solid var(--line); }
     #tableContent td, #tableContent th { padding-inline:14px; }
     dialog > div { padding:20px; }
+  }
+  @media (max-width:380px) {
+    .scelta-layer .btn-layer { font-size:.875rem; padding-inline:7px; }
+    .scelta-layer .ico { display:none; }
   }
   @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 </style>
@@ -704,6 +710,7 @@ FILTRI_MAPPA_PLACEHOLDER
       <li><strong>openpolis/geojson-italy</strong>: confini comunali vettoriali (~30 MB, 7.896 comuni italiani)</li>
       <li><strong>OpenStreetMap</strong> (licenza ODbL): tracciati ferroviari non dismessi, stazioni e fermate. Alcune linee possono non avere un servizio passeggeri regolare. Non è indicata la classe Silver richiesta per un polo, perché RFI ha adottato una classificazione diversa</li>
       <li><strong>Ministero dell'Istruzione</strong> (CC BY 4.0): anagrafe delle scuole 2026/27, statali e paritarie, SCUOLE_TUTTE indirizzi di studio di scuola secondaria superiore (esclusi corsi serali e sezioni in carceri e ospedali). SCUOLE_POS hanno una posizione, ricavata da OpenStreetMap con codice, indirizzo o nome; le altre sono attribuite al solo comune. Da lontano una heatmap somma gli indirizzi di studio entro 15 km in linea d'aria, ognuno con un peso che cala con la distanza (scala logaritmica); per le scuole senza posizione la distanza parte dal centro del comune</li>
+      <li><strong>Ministero della Salute</strong>: strutture della rete dell'emergenza al 31/12/2025. OSP_TUTTI strutture, di cui OSP_DEA con DEA di I o II livello (il requisito sanitario di un polo è almeno il I livello) e le altre con il solo pronto soccorso; gli ospedali senza pronto soccorso non ci sono. OSP_POS hanno una posizione, ricavata da OpenStreetMap con nome, indirizzo o comune; le altre non sono sulla mappa. Da lontano una heatmap somma i soli ospedali con DEA entro 30 km in linea d'aria, con un peso che cala con la distanza (scala logaritmica)</li>
     </ul>
 
     <h3>Elaborazione dati</h3>
@@ -895,13 +902,14 @@ function disegnaNomi() {
 map.on('moveend', disegnaNomi);
 document.fonts.load("600 12px 'Titillium Web'").then(disegnaNomi, disegnaNomi);
 
-// ── SERVIZI DEI POLI: FERROVIE E SCUOLE SUPERIORI ─────────────────────────────
+// ── SERVIZI DEI POLI: FERROVIE, SCUOLE SUPERIORI E OSPEDALI ───────────────────
 // Disegnati sopra le aree senza intercettare il mouse: le etichette si cercano per vicinanza.
-const FERROVIE = FERROVIE_PLACEHOLDER, STAZIONI = STAZIONI_PLACEHOLDER, SCUOLE = SCUOLE_PLACEHOLDER;
+const FERROVIE = FERROVIE_PLACEHOLDER, STAZIONI = STAZIONI_PLACEHOLDER, SCUOLE = SCUOLE_PLACEHOLDER, OSPEDALI = OSPEDALI_PLACEHOLDER;
 const TIPI_SCUOLA = ['liceo classico o scientifico', 'altro liceo', 'istituto tecnico', 'istituto professionale'];
-const _servizi = {ferrovie:false, scuole:false};
-const COL_SCUOLE = '#B0005E', COL_FERROVIE = '#1F2430';
-const ZOOM_STAZIONI = 9, ZOOM_FERMATE = 10.5, ZOOM_SCUOLE = 10;
+const LIVELLI_OSPEDALE = ['Pronto soccorso, senza DEA', 'DEA di I livello', 'DEA di II livello'];
+const _servizi = {ferrovie:false, scuole:false, ospedali:false};
+const COL_SCUOLE = '#B0005E', COL_FERROVIE = '#1F2430', COL_OSPEDALI = '#0057A8';
+const ZOOM_STAZIONI = 9, ZOOM_FERMATE = 10.5, ZOOM_SCUOLE = 10, ZOOM_DEA = 9, ZOOM_PS = 10;
 for (const [nome, z] of [['copertura', 390], ['ferrovie', 450], ['servizi', 610]]) {
   const pane = map.createPane(nome);
   pane.style.zIndex = z;
@@ -913,37 +921,46 @@ let lineeFerrovie = null, _punti = [], _etichettaServizio = '';
 const _centri = new Map(NOMI.map(n => [n[0], n]));
 const elencoTipi = t => t.map(i => TIPI_SCUOLA[i]).join(', ');
 
-// Da lontano, al posto dei punti, una heatmap: ogni indirizzo di studio vale 1 dove si trova e
-// scende a 0 a 15 km; i valori si sommano. Scala logaritmica, uguale a ogni zoom.
-const RAGGIO_KM = 15, MASSIMO = 40;
-const SCALA_SCUOLE = [[0, [255,240,165,0]], [.1, [255,232,130,165]], [.3, [253,180,70,195]], [.5, [238,90,60,205]], [.7, [190,28,110,215]], [1, [66,12,92,225]]];
+// Da lontano, al posto dei punti, una heatmap: ogni indirizzo di studio (o ospedale con DEA) vale 1
+// dove si trova e scende a 0 al raggio in km; i valori si sommano. Scala logaritmica, uguale a ogni zoom.
+const CALORE = {
+  scuole:   {raggio:15, massimo:40, zoom:ZOOM_SCUOLE, sedi:() => SCUOLE.punti.map(p => [p[0], p[1], p[4]])
+    .concat(SCUOLE.comuni.filter(c => _centri.has(c[0])).map(c => [..._centri.get(c[0]).slice(2, 4), c[2]]))},
+  ospedali: {raggio:30, massimo:8, zoom:ZOOM_DEA, sedi:() => OSPEDALI.punti.filter(p => p[4]).map(p => [p[0], p[1], 1])},
+};
+const SCALA_CALORE = [[0, [255,240,165,0]], [.1, [255,232,130,165]], [.3, [253,180,70,195]], [.5, [238,90,60,205]], [.7, [190,28,110,215]], [1, [66,12,92,225]]];
 const TAVOLOZZA = Array.from({length:256}, (_, i) => {
-  const x = i / 255, k = Math.max(1, SCALA_SCUOLE.findIndex(s => s[0] >= x)), [a, ca] = SCALA_SCUOLE[k - 1], [b, cb] = SCALA_SCUOLE[k];
+  const x = i / 255, k = Math.max(1, SCALA_CALORE.findIndex(s => s[0] >= x)), [a, ca] = SCALA_CALORE[k - 1], [b, cb] = SCALA_CALORE[k];
   return ca.map((c, j) => Math.round(c + (cb[j] - c) * (x - a) / (b - a)));
 });
 const telaCopertura = L.DomUtil.create('canvas', 'leaflet-zoom-hide', map.getPane('copertura'));
 telaCopertura.style.pointerEvents = 'none';
-let _sedi = null, _italia = null;
+let _italia = null, _ultimoCalore = '';
+// Una heatmap alla volta: quella accesa per ultima.
+function caloreAttivo(z) {
+  const nomi = Object.keys(CALORE).filter(n => _servizi[n] && z < CALORE[n].zoom);
+  return nomi.includes(_ultimoCalore) ? _ultimoCalore : nomi[0];
+}
 function disegnaCopertura(z) {
-  const attiva = _servizi.scuole && z < ZOOM_SCUOLE, t = telaCopertura;
+  const c = CALORE[caloreAttivo(z)], attiva = !!c, t = telaCopertura;
   t.style.display = attiva ? '' : 'none';
   if (attiva !== _copertura) {
     _copertura = attiva;  // le aree restano come contorno, per non coprire i colori
     if (snaiLayer) snaiLayer.resetStyle();
   }
   if (!attiva) return;
-  _sedi ??= SCUOLE.punti.map(p => [p[0], p[1], p[4]]).concat(SCUOLE.comuni.filter(c => _centri.has(c[0])).map(c => [..._centri.get(c[0]).slice(2, 4), c[2]]));
+  c.punti ??= c.sedi();
   const CELLA = z < 7 ? 2 : 4, dim = map.getSize(), w = Math.ceil(dim.x / CELLA) + 1, h = Math.ceil(dim.y / CELLA) + 1, somma = new Float32Array(w * h);
-  for (const [lat, lng, n] of _sedi) {
+  for (const [lat, lng, n] of c.punti) {
     const p = map.latLngToContainerPoint([lat, lng]), x = p.x / CELLA, y = p.y / CELLA;
-    const R = RAGGIO_KM * 1000 / (40075016.7 * Math.cos(lat * Math.PI / 180) / (256 * 2 ** z)) / CELLA;
+    const R = c.raggio * 1000 / (40075016.7 * Math.cos(lat * Math.PI / 180) / (256 * 2 ** z)) / CELLA;
     for (let j = Math.max(0, Math.ceil(y - R)); j <= Math.min(h - 1, y + R); j++)
       for (let i = Math.max(0, Math.ceil(x - R)); i <= Math.min(w - 1, x + R); i++) {
         const d = Math.sqrt((i - x) ** 2 + (j - y) ** 2) / R;
         if (d < 1) somma[j * w + i] += n * (1 - d) ** 2;
       }
   }
-  const griglia = document.createElement('canvas'), pieno = Math.log1p(4 * MASSIMO);
+  const griglia = document.createElement('canvas'), pieno = Math.log1p(4 * c.massimo);
   griglia.width = w; griglia.height = h;
   const gg = griglia.getContext('2d'), img = gg.createImageData(w, h);
   somma.forEach((v, i) => img.data.set(TAVOLOZZA[Math.min(255, Math.round(255 * Math.log1p(4 * v) / pieno))], i * 4));
@@ -997,6 +1014,15 @@ function disegnaServizi() {
     for (const [lat, lng, nome, tipi] of SCUOLE.punti)
       punto(lat, lng, 0, `<div class="ct-name">${nome}</div>Scuola superiore: ${elencoTipi(tipi)}`, quadro);
   }
+  if (_servizi.ospedali && z >= ZOOM_DEA) {
+    const croce = (x, y) => { const a = 2.5, b = 7;
+      [[-a,-b],[a,-b],[a,-a],[b,-a],[b,a],[a,a],[a,b],[-a,b],[-a,a],[-b,a],[-b,-a],[-a,-a]].forEach(([i, j], n) => g[n ? 'lineTo' : 'moveTo'](x + i, y + j)); g.closePath(); };
+    for (const [lat, lng, nome, comune, livello, pediatrico] of OSPEDALI.punti) {
+      if (!livello && z < ZOOM_PS) continue;
+      g.fillStyle = livello ? COL_OSPEDALI : '#fff'; g.strokeStyle = livello ? '#fff' : COL_OSPEDALI; g.lineWidth = 1.5;
+      punto(lat, lng, 0, `<div class="ct-name">${nome}</div>${comune}. ${pediatrico ? 'Solo pronto soccorso pediatrico' : LIVELLI_OSPEDALE[livello]}`, croce);
+    }
+  }
   disegnaCopertura(z);
   if (lineeFerrovie) lineeFerrovie.setStyle({weight:z < 8 ? .8 : 1.6});
   aggiornaChiave(z);
@@ -1007,7 +1033,7 @@ sceltaLayer.onAdd = () => {
   const d = L.DomUtil.create('div', 'scelta-layer');
   d.setAttribute('role', 'group');
   d.setAttribute('aria-label', 'Layer della mappa');
-  d.innerHTML = `<button type="button" class="btn-layer active" id="btnLayerSNAI" aria-pressed="true" onclick="toggleLayerSNAI()"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Aree SNAI</button><button type="button" class="btn-layer" id="btnLayerSLL" aria-pressed="false" onclick="toggleLayerSLL()"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>SLL 2021</button><button type="button" class="btn-layer" id="btnFerrovie" aria-pressed="false" onclick="toggleServizio('ferrovie')"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Ferrovie</button><button type="button" class="btn-layer" id="btnScuole" aria-pressed="false" onclick="toggleServizio('scuole')"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Scuole superiori</button>`;
+  d.innerHTML = `<button type="button" class="btn-layer active" id="btnLayerSNAI" aria-pressed="true" onclick="toggleLayerSNAI()"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Aree SNAI</button><button type="button" class="btn-layer" id="btnLayerSLL" aria-pressed="false" onclick="toggleLayerSLL()"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>SLL 2021</button><button type="button" class="btn-layer" id="btnFerrovie" aria-pressed="false" onclick="toggleServizio('ferrovie')"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Ferrovie</button><button type="button" class="btn-layer" id="btnScuole" aria-pressed="false" onclick="toggleServizio('scuole')"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Scuole superiori</button><button type="button" class="btn-layer" id="btnOspedali" aria-pressed="false" onclick="toggleServizio('ospedali')"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Ospedali</button>`;
   L.DomEvent.disableClickPropagation(d);
   return d;
 };
@@ -1016,21 +1042,30 @@ chiave.onAdd = () => { const d = L.DomUtil.create('div', 'chiave'); d.hidden = t
 function aggiornaChiave(z) {
   const d = chiave.getContainer(), segno = s => `<svg width="18" height="14" aria-hidden="true">${s}</svg>`;
   const q = (dentro, bordo) => segno(`<rect x="5" y="3" width="8" height="8" fill="${dentro}" stroke="${bordo}" stroke-width="2"/>`);
+  const vicino = [];  // cosa compare avvicinandosi
   let h = '';
   if (_servizi.ferrovie) h += `<div>${segno(`<path d="M0 7H18" stroke="${COL_FERROVIE}" stroke-width="2"/>`)}Linea ferroviaria</div>`
-    + (z >= ZOOM_STAZIONI ? `<div>${segno(`<circle cx="9" cy="7" r="4" fill="#fff" stroke="${COL_FERROVIE}" stroke-width="2"/>`)}Stazione${z >= ZOOM_FERMATE ? ' (piccola: fermata)' : ''}</div>` : '<p>Avvicinati per vedere le stazioni.</p>');
-  if (_servizi.scuole) h += z >= ZOOM_SCUOLE
-    ? `<div>${q(COL_SCUOLE, COL_SCUOLE)}Scuola superiore</div><div>${q('#fff', COL_SCUOLE)}Scuole nel comune, posizione non nota</div>`
-    : `<div>Scuole superiori vicine</div>
-       <div class="barra" style="background:linear-gradient(90deg,${SCALA_SCUOLE.map(([x, c]) => `rgba(${c.slice(0, 3)},${c[3] / 255}) ${x * 100}%`)})"></div>
-       <div class="estremi"><span>nessuna entro ${RAGGIO_KM} km</span><span>molte e vicine</span></div><p>Avvicinati per vedere le singole scuole.</p>`;
+    + (z >= ZOOM_STAZIONI ? `<div>${segno(`<circle cx="9" cy="7" r="4" fill="#fff" stroke="${COL_FERROVIE}" stroke-width="2"/>`)}Stazione${z >= ZOOM_FERMATE ? ' (piccola: fermata)' : ''}</div>` : (vicino.push('le stazioni'), ''));
+  if (_servizi.scuole && z >= ZOOM_SCUOLE) h += `<div>${q(COL_SCUOLE, COL_SCUOLE)}Scuola superiore</div><div>${q('#fff', COL_SCUOLE)}Scuole nel comune, posizione non nota</div>`;
+  const croce = (dentro, bordo) => segno(`<path d="M7 2h4v3h3v4h-3v3H7V9H4V5h3z" fill="${dentro}" stroke="${bordo}" stroke-width="1.5"/>`);
+  if (_servizi.ospedali && z >= ZOOM_DEA) h += `<div>${croce(COL_OSPEDALI, COL_OSPEDALI)}Ospedale con DEA di I o II livello</div>`
+    + (z >= ZOOM_PS ? `<div>${croce('#fff', COL_OSPEDALI)}Solo pronto soccorso</div>` : (vicino.push('i pronto soccorso senza DEA'), ''));
+  const calore = caloreAttivo(z), testi = {scuole:['Scuole superiori vicine', 'nessuna', 'molte e vicine', 'le singole scuole'], ospedali:['Ospedali con DEA vicini', 'nessuno', 'molti e vicini', 'i singoli ospedali']}[calore];
+  if (calore) h += `<div>${testi[0]}</div>
+       <div class="barra" style="background:linear-gradient(90deg,${SCALA_CALORE.map(([x, c]) => `rgba(${c.slice(0, 3)},${c[3] / 255}) ${x * 100}%`)})"></div>
+       <div class="estremi"><span>${testi[1]} entro ${CALORE[calore].raggio} km</span><span>${testi[2]}</span></div>`;
+  if (calore) vicino.push(testi[3]);
+  if (vicino.length) h += `<p>Avvicinati per vedere ${vicino.join(', ').replace(/, ([^,]*)$/, ' e $1')}.</p>`;
+  const nascosto = Object.keys(CALORE).find(n => _servizi[n] && z < CALORE[n].zoom && n !== calore);
+  if (nascosto) h += `<p>I colori ${nascosto === 'scuole' ? 'delle scuole tornano spegnendo gli ospedali' : 'degli ospedali tornano spegnendo le scuole'}.</p>`;
   d.innerHTML = h;
   d.hidden = !h;
 }
 
 function toggleServizio(nome) {
   const on = _servizi[nome] = !_servizi[nome];
-  setLayerBtn(nome === 'ferrovie' ? 'btnFerrovie' : 'btnScuole', on);
+  setLayerBtn({ferrovie:'btnFerrovie', scuole:'btnScuole', ospedali:'btnOspedali'}[nome], on);
+  if (on && CALORE[nome]) _ultimoCalore = nome;
   if (nome === 'ferrovie') {
     if (!lineeFerrovie) {
       const linee = FERROVIE.map(l => {
@@ -1043,11 +1078,11 @@ function toggleServizio(nome) {
         color:COL_FERROVIE, weight:1.6, opacity:.85, smoothFactor:1.5});
     }
     if (on) lineeFerrovie.addTo(map); else lineeFerrovie.remove();
-  } else map.attributionControl[on ? 'addAttribution' : 'removeAttribution']('Min. Istruzione');
+  } else map.attributionControl[on ? 'addAttribution' : 'removeAttribution'](nome === 'scuole' ? 'Min. Istruzione' : 'Min. Salute');
   map.attributionControl[on ? 'addAttribution' : 'removeAttribution']('&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>');
   disegnaServizi();
 }
-map.on('moveend resize', () => { if (_servizi.ferrovie || _servizi.scuole) disegnaServizi(); });
+map.on('moveend resize', () => { if (Object.values(_servizi).some(Boolean)) disegnaServizi(); });
 // Arriva dopo gli eventi di aree e comuni: vicino a un servizio la sua etichetta sostituisce la loro.
 map.on('mousemove', e => {
   let vicino = null, min = 9;
@@ -1754,13 +1789,17 @@ NOMI = [[pc, nome, lat, lng, zmin] for zmin, _, pc, nome, lat, lng in sorted(_ri
 print(f'Nomi sulla mappa: {len(NOMI)}')
 HTML = HTML.replace('NOMI_COMUNI_PLACEHOLDER', json.dumps(NOMI, ensure_ascii=False, separators=(',', ':')))
 
-# ── Ferrovie e scuole superiori (script/generate_servizi.py) ───────────────────
-for segnaposto, nome in (('FERROVIE', 'ferrovie'), ('STAZIONI', 'stazioni'), ('SCUOLE', 'scuole')):
+# ── Ferrovie, scuole superiori e ospedali (script/generate_servizi.py) ───────────────────
+_conteggi = {}
+for segnaposto, nome in (('FERROVIE', 'ferrovie'), ('STAZIONI', 'stazioni'), ('SCUOLE', 'scuole'), ('OSPEDALI', 'ospedali')):
     with open(R('DATA', 'servizi', f'{nome}.json'), encoding='utf-8') as f:
         testo = f.read().replace('<', '\\u003c')
     HTML = HTML.replace(f'{segnaposto}_PLACEHOLDER', testo)
-_conteggi = json.loads(testo)['conteggi']
-for k, v in (('SCUOLE_TUTTE', _conteggi['tutte']), ('SCUOLE_POS', _conteggi['posizione'])):
+    if nome in ('scuole', 'ospedali'):
+        _conteggi[nome] = json.loads(testo)['conteggi']
+_sc, _os = _conteggi['scuole'], _conteggi['ospedali']
+for k, v in (('SCUOLE_TUTTE', _sc['tutte']), ('SCUOLE_POS', _sc['posizione']),
+             ('OSP_TUTTI', _os['tutti']), ('OSP_DEA', _os['dea']), ('OSP_POS', _os['posizione'])):
     HTML = HTML.replace(k, f'{v:,}'.replace(',', '.'))
 
 # ── Librerie incorporate (Leaflet 1.9.4, Chart.js 4.4.0 in assets/vendor) ──────

@@ -1,4 +1,4 @@
-"""Prepara ferrovie e scuole superiori per la mappa (spec docs/kg/specs/servizi-poli.md).
+"""Prepara ferrovie, scuole superiori e ospedali per la mappa (spec docs/kg/specs/servizi-poli.md).
 
 Sorgenti in DATA/servizi/grezzi/ (scaricate se mancano), risultati in DATA/servizi/.
 Nessuna posizione stimata: le scuole che non si abbinano sono contate ed escluse.
@@ -24,6 +24,7 @@ ITALIA = '[out:json][timeout:170];area["ISO3166-1"="IT"][admin_level=2]->.i;'
 QUERY = {
     'binari': 'way(area.i)[railway~"^(rail|narrow_gauge|light_rail)$"][!service];out geom tags;',
     'stazioni': 'nwr(area.i)[railway~"^(station|halt)$"];out center tags;',
+    'ospedali': 'nwr(area.i)[amenity=hospital];out center tags;',
     'scuole': 'nwr(area.i)[amenity~"^(school|college)$"];out center tags;',
 }
 MIUR = 'https://dati.istruzione.it/opendata/opendata/catalogo/elements1/'
@@ -267,6 +268,106 @@ def scuole():
         'conteggi': {'tutte': len(corsi), 'posizione': len(trovate)}})
 
 
+# ── Ospedali della rete dell'emergenza ────────────────────────────────────────
+OSP_GENERICHE = VUOTE | set('OSPEDALE OSPEDALI OSPEDALIERO OSPEDALIERA OSPEDALIERI OSPED OSP PRESIDIO PRESIDI PO STABILIMENTO CIVILE CIVICO GENERALE ZONA AZIENDA AZ UNIVERSITARIA UNIVERSITARIO UNIVERSITA POLICLINICO CASA CURA CLINICA RIUNITI RIUNITO UNICO UNIFICATO SEDE ASL AUSL AUO AOU IRCCS FONDAZIONE ISTITUTO NUOVO SPA SRL COMUNALE PROVINCIALE REGIONALE OSPEDALIERE SANTO SS E AO ASST DIPARTIMENTO EMERGENZA PRONTO SOCCORSO INTEGRATA PER IL LA'.split())
+
+NON_OSPEDALE = re.compile(r'GUARDIA MEDICA|ASSISTENZA|DISTRETTO|COMUNITA|\bREMS\b|CASA DEL SOLE|CROCE (ROSSA|VERDE|BIANCA)|\bSERD\b|AMBULATORIO|RIPOSO|\bEX\b|VACCINAL|SANITARIA LOCALE|CASA DELLA SALUTE|DIPENDENZE|SOCIO ?SANITARIO|PRIMO SOCCORSO|^ASL|^ASP$|^AUSL')
+VERO_OSPEDALE = re.compile(r'OSPEDAL|OSPITAL|POLICLINICO|KRANKENHAUS')
+MINUSCOLE = set('di del della dello dell dei degli delle all da e ed in per al alla l d'.split())
+SIGLE = set('CTO IRCCS AOU ASL II XXIII SS AUO EE AO OO RR SPA'.split())
+COMUNI_CAMBIATI = {('IESOLO', 'VE'): 'JESOLO', ('NEGRAR', 'VR'): 'NEGRAR DI VALPOLICELLA', ('SAN REMO', 'IM'): 'SANREMO'}
+
+
+def nome_ospedale(t, comune):
+    tronco = '…' if len(t) >= 40 else ''  # il campo della fonte si ferma a 40 caratteri
+    maiuscolo = sum(c.isupper() for c in t) > sum(c.islower() for c in t)
+    if maiuscolo:
+        t = re.sub(r"[^\W\d_]+(?=(\.?))", lambda m: m[0] if m[0] in SIGLE or m[1] and len(m[0]) == 1 else m[0].lower() if m[0].lower() in MINUSCOLE else m[0].capitalize(), t)
+    t = re.sub(r'\bOSP(ED)?\.( ?LE\b)?', 'Ospedale ', t, flags=re.I)
+    t = re.sub(r'\bP\. ?O\.|\bPO\b', 'Presidio ospedaliero ', t, flags=re.I)
+    t = re.sub(rf'\s*-\s*({re.escape(comune)})?$', '', re.sub(r' +', ' ', t).strip(), flags=re.I)
+    return t[0].upper() + t[1:] + tronco
+
+
+def ospedali():
+    # File scaricato a mano: il sito del Ministero della Salute blocca gli accessi automatici.
+    d = pd.read_excel(RAW / 'Strutture_Emergenza_2025.xlsx', sheet_name=0, dtype=str, keep_default_na=False)
+    d.columns = d.columns.str.strip()
+    d = d.apply(lambda c: c.str.strip())
+    nomi = {(norm(n), p): c for n, p, c in zip(CONFINI.name, CONFINI.prov_acr, CONFINI.com_catasto_code)}
+    for n, p, c in zip(CONFINI.name, CONFINI.prov_acr, CONFINI.com_catasto_code):
+        for parte in n.split('/'):
+            nomi.setdefault((norm(parte), p), c)
+    unici = defaultdict(set)
+    for (n, _), c in nomi.items():
+        unici[n].add(c)
+
+    def proprio(testo, comune):
+        return frozenset(x for x in norm(testo).split() if len(x) > 2 and x not in OSP_GENERICHE and x not in norm(comune).split())
+    luoghi = []
+    for x in osm('ospedali'):
+        t, c = x['tags'], x.get('center', x)
+        if NON_OSPEDALE.search(norm(t.get('name', ''))):
+            continue
+        luoghi.append(dict(lat=c['lat'], lon=c['lon'], nome=t.get('name', ''), ps=t.get('emergency') == 'yes',
+                           via=via(t.get('addr:street', '') + ' ' + t.get('addr:housenumber', ''))))
+    for l, com in zip(luoghi, comuni_di([(l['lon'], l['lat']) for l in luoghi])):
+        l['com'] = com
+    righe = []
+    per_com = Counter()
+    for r in d.to_dict('records'):
+        n = norm(r['Comune'])
+        n = COMUNI_CAMBIATI.get((n, r['Sigla provincia']), n)
+        r['com'] = nomi.get((n, r['Sigla provincia'])) or (min(unici[n]) if len(unici[n]) == 1 else None)
+        per_com[r['com']] += 1
+        righe.append(r)
+    coppie = []
+    for i, r in enumerate(righe):
+        cand = [(j, l) for j, l in enumerate(luoghi) if l['com'] and l['com'] == r['com']]
+        veri = [l for _, l in cand if VERO_OSPEDALE.search(norm(l['nome']))]
+        vicini = bool(veri) and max(abs(l['lat'] - veri[0]['lat']) + abs(l['lon'] - veri[0]['lon']) for l in veri) < .006
+        v, np = via(r['Recapito']), proprio(r['Denominazione struttura'], r['Comune'])
+        for j, l in cand:
+            nl = proprio(l['nome'], r['Comune'])
+            strada = bool(stessa_via(v, l['via']))
+            comuni_nome = len(np & nl) / min(len(np), len(nl)) if np and nl else 0
+            punti = 3 * (comuni_nome >= .5) + comuni_nome + 2 * strada + 2 * (strada and v[2] != '' and v[2] == l['via'][2]) + .5 * l['ps']
+            solo = per_com[r['com']] == 1 and l['nome'] != '' and (len(cand) == 1 or vicini and l in veri)
+            if punti >= 2 or solo and not (len(cand) == 1 and np and nl and l['via'][0] and not strada):
+                coppie.append((punti + .1 * solo, i, j, 'nome' if comuni_nome >= .5 else 'via' if strada else 'unico nel comune'))
+    # Le posizioni trovate a mano in OpenStreetMap (terzo campo: oggetto; quarto: comune
+    # vero, se il Ministero ne dichiara un altro) hanno la precedenza.
+    integrazioni = json.loads((OUT / 'ospedali_integrazioni.json').read_text(encoding='utf-8'))
+    esito, presi = {}, set()
+    for i, r in enumerate(righe):
+        if p := integrazioni.get(f"{r['Codice struttura']}/{r['Subcodice']}"):
+            esito[i] = (dict(lat=p[0], lon=p[1], comune=p[3] if len(p) > 3 else None), 'a mano')
+            presi |= {j for j, l in enumerate(luoghi) if abs(l['lat'] - p[0]) + abs(l['lon'] - p[1]) < 1e-5}
+    for i, com in zip(esito, comuni_di([(l['lon'], l['lat']) for l, _ in esito.values()])):
+        if com != righe[i]['com']:
+            print('Fuori dal comune dichiarato:', righe[i]['Denominazione struttura'], righe[i]['Comune'])
+    for punti, i, j, m in sorted(coppie, key=lambda c: (-c[0], c[1], c[2])):
+        if i not in esito and j not in presi:
+            esito[i] = (luoghi[j], m)
+            presi.add(j)
+    comuni = dict(zip(CONFINI.com_catasto_code, CONFINI.name))
+    punti, senza = [], []
+    for i, r in enumerate(righe):
+        livello = {'DEA2': 2, 'DEA1': 1, 'PS': 0, '': 0}[r['Livello Emergenza']]
+        solo_ped = int(r['Livello Emergenza'] == '')
+        if i not in esito:
+            senza.append(f"{r['Denominazione struttura']}, {r['Comune']} ({r['Livello Emergenza'] or 'PS pediatrico'})")
+            continue
+        l = esito[i][0]
+        punti.append([round(l['lat'], 4), round(l['lon'], 4), nome_ospedale(r['Denominazione struttura'], r['Comune']), l.get('comune') or comuni[r['com']].split('/')[0], livello, solo_ped])
+    punti.sort(key=lambda p: (p[4], p[2]))
+    livelli = Counter(p[4] for p in punti)
+    print(f'Strutture {len(righe)}, con posizione {len(punti)}', Counter(m for _, m in esito.values()).most_common(), livelli)
+    print('Senza posizione:', *senza, sep='\n  ')
+    scrivi('ospedali.json', {'punti': punti, 'conteggi': {
+        'tutti': len(righe), 'posizione': len(punti), 'dea': sum(r['Livello Emergenza'].startswith('DEA') for r in righe)}})
+
+
 if __name__ == '__main__':
-    for passo in sys.argv[1:] or ['ferrovie', 'scuole']:
+    for passo in sys.argv[1:] or ['ferrovie', 'scuole', 'ospedali']:
         globals()[passo]()
