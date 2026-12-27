@@ -27,7 +27,7 @@ Mostrare, con tre chip spenti all'apertura, i servizi che secondo ISTAT/NUVAP de
 - **D6** I punti non cambiano la selezione di aree e comuni: niente clic, solo etichetta al passaggio, la stessa usata da aree e comuni.
 - **D7** I segni compaiono per soglia di zoom, per non coprire la mappa: linee da subito, stazioni da zoom 9, scuole da 10, fermate da 10,5.
 
-- **D8** I chip stanno dentro la mappa, in alto a destra, con la legenda: la barra dei filtri e l'altezza della mappa restano invariate.
+- **D8** Un solo gruppo Layer dentro la mappa, in alto a destra, con Aree SNAI, SLL 2021, Ferrovie e Scuole superiori; sotto, la legenda dei servizi. Su telefono due per riga. La barra in alto contiene solo i filtri.
 
 ## Test plan
 1. AREE, COMUNI_BY_AREA, GeoJSON e ACC_DATA identici a prima.

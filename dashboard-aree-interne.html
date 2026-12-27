@@ -786,15 +786,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
   /* Filtri */
   .filter-bar { background:var(--surface); border-bottom:1px solid var(--line); padding:9px 14px; display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap; }
   .fg { display:flex; flex-direction:column; gap:2px; flex:1 1 100px; min-width:0; }
-  .fg label, .layer-toggles .lbl { font-size:.8125rem; color:var(--ink2); }
+  .fg label { font-size:.8125rem; color:var(--ink2); }
   .fg select, .fg input { width:100%; height:36px; padding:0 9px; background:var(--surface); border:1px solid var(--line-strong); border-radius:6px; font-size:.875rem; text-overflow:ellipsis; }
   .fg select:hover, .fg input:hover { border-color:var(--accent); }
   .fg input::placeholder { color:var(--ink2); opacity:1; }
-  .layer-toggles { display:grid; grid-template-columns:auto auto; }
-  .layer-toggles .lbl { grid-column:1/-1; margin-bottom:2px; }
   .btn-layer, .btn-reset { display:inline-flex; align-items:center; justify-content:center; gap:7px; height:36px; padding:0 11px; background:var(--surface); border:1px solid var(--line-strong); border-radius:6px; font-size:.875rem; white-space:nowrap; transition:background-color .15s ease-out; }
-  .btn-layer.snai-btn { border-radius:6px 0 0 6px; }
-  .btn-layer.sll-btn { border-radius:0 6px 6px 0; margin-left:-1px; }
+  .scelta-layer { display:grid; grid-auto-flow:column; gap:1px; background:var(--line-strong); border:1px solid var(--line-strong); border-radius:6px; overflow:hidden; }
+  .scelta-layer .btn-layer { border:0; border-radius:0; }
+  .scelta-layer .btn-layer:focus-visible { outline-offset:-3px; }
   .btn-layer .ico { width:15px; height:15px; display:none; }
   .btn-layer:hover, .btn-reset:hover { background:var(--sunken); }
   .btn-layer.active { background:var(--accent-soft); font-weight:600; }
@@ -886,7 +885,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
   .chiave { background:var(--surface); border:1px solid var(--line-strong); border-radius:6px; padding:8px 11px; font-size:.8125rem; line-height:1.35; color:var(--ink); max-width:270px; }
   .servizio { width:max-content; max-width:min(240px,40vw); white-space:normal; }
   .su-servizio .leaflet-tooltip:not(.etichetta) { display:none; }
-  .scelta-servizi { display:flex; }
   .chiave div { display:flex; align-items:center; gap:8px; }
   .chiave svg { flex:none; }
   .chiave p { margin:4px 0 0; color:var(--ink2); }
@@ -944,8 +942,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
     .center-col { height:auto; }
     #map { flex:none; height:58dvh; min-height:340px; }
     .filter-bar { display:grid; grid-template-columns:1fr 1fr; padding:12px 14px; }
-    .layer-toggles, .btn-reset { grid-column:1/-1; }
-    .layer-toggles { grid-template-columns:1fr 1fr; }
+    .btn-reset { grid-column:1/-1; }
+    .leaflet-bottom .chiave { margin-bottom:46px; }
+    .scelta-layer { grid-auto-flow:row; grid-template-columns:auto auto; }
     .fg select, .fg input, .btn-layer, .btn-reset { height:44px; font-size:1rem; }
     .right-panel { height:auto; border:0; border-top:1px solid var(--line); }
     .btn-back { height:44px; padding-right:14px; }
@@ -1012,11 +1011,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
   </aside>
   <div class="center-col">
     <div class="filter-bar">
-      <div class="layer-toggles">
-        <span class="lbl">Layer</span>
-        <button type="button" class="btn-layer snai-btn active" id="btnLayerSNAI" aria-pressed="true" onclick="toggleLayerSNAI()"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Aree SNAI</button>
-        <button type="button" class="btn-layer sll-btn" id="btnLayerSLL" aria-pressed="false" onclick="toggleLayerSLL()"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>SLL 2021</button>
-      </div>
       <div class="fg"><label for="filtroRegione">Regione</label><select id="filtroRegione"><option value="">Tutte</option></select></div>
       <div class="fg"><label for="filtroFin">Status</label>
         <select id="filtroFin">
@@ -22649,16 +22643,16 @@ function disegnaServizi() {
   aggiornaChiave(z);
 }
 
-const sceltaServizi = L.control({position:'topright'});
-sceltaServizi.onAdd = () => {
-  const d = L.DomUtil.create('div', 'scelta-servizi');
+const sceltaLayer = L.control({position:'topright'});
+sceltaLayer.onAdd = () => {
+  const d = L.DomUtil.create('div', 'scelta-layer');
   d.setAttribute('role', 'group');
-  d.setAttribute('aria-label', 'Servizi che definiscono i poli');
-  d.innerHTML = `<button type="button" class="btn-layer snai-btn" id="btnFerrovie" aria-pressed="false" onclick="toggleServizio('ferrovie')"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Ferrovie</button><button type="button" class="btn-layer sll-btn" id="btnScuole" aria-pressed="false" onclick="toggleServizio('scuole')"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Scuole superiori</button>`;
+  d.setAttribute('aria-label', 'Layer della mappa');
+  d.innerHTML = `<button type="button" class="btn-layer active" id="btnLayerSNAI" aria-pressed="true" onclick="toggleLayerSNAI()"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Aree SNAI</button><button type="button" class="btn-layer" id="btnLayerSLL" aria-pressed="false" onclick="toggleLayerSLL()"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>SLL 2021</button><button type="button" class="btn-layer" id="btnFerrovie" aria-pressed="false" onclick="toggleServizio('ferrovie')"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Ferrovie</button><button type="button" class="btn-layer" id="btnScuole" aria-pressed="false" onclick="toggleServizio('scuole')"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Scuole superiori</button>`;
   L.DomEvent.disableClickPropagation(d);
   return d;
 };
-const chiave = L.control({position:'topright'});
+const chiave = L.control({position:innerWidth <= 760 ? 'bottomleft' : 'topright'});
 chiave.onAdd = () => { const d = L.DomUtil.create('div', 'chiave'); d.hidden = true; return d; };
 function aggiornaChiave(z) {
   const d = chiave.getContainer(), segno = s => `<svg width="18" height="14" aria-hidden="true">${s}</svg>`;
@@ -22719,7 +22713,7 @@ cartellino.onAdd = () => {
   L.DomEvent.disableClickPropagation(d);
   return d;
 };
-sceltaServizi.addTo(map);
+sceltaLayer.addTo(map);
 cartellino.addTo(map);
 chiave.addTo(map);
 function segnaArea(areaName) {
