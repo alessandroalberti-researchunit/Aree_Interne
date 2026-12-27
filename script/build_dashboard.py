@@ -341,9 +341,9 @@ const TEMI = ['mediterraneo','appennino'];
     --bg:#E4ECFF; --surface:#FFFFFF; --sunken:#EEF3FF; --line:#CBD7F5; --line-strong:#7C8FC4;
     --ink:#0B1B4D; --ink2:#44537F; --accent:#1238D6; --accent-soft:#DCE5FF;
     --brand:#1238D6; --brand-ink2:#D3DEFF; --brand-line:#5E7BEE;
-    --st-si:#00AD6B; --st-conf:#2A6FF0; --st-no:#F4511E; --st-1420:#7F838C;
-    --map-region:#FFFFFF; --map-hover:#FFFFFF; --map-comune:#FFFFFF; --sea:#0E2C3B;
-    --sev-ok:#44537F; --sev-nd:#44537F;
+    --st-si:#006B40; --st-conf:#3D8BFF; --st-no:#F26419; --st-1420:#8C8F99;
+    --map-region:#5A6EA8; --sea:#BCD8FF;
+    --map-hover:#0B1B4D; --map-comune:#0B1B4D; --sev-ok:#44537F; --sev-nd:#44537F;
     --brand-ink:#FFFFFF; --map-edge:#FFFFFF;
     --is-c:#D9D2E3; --is-d:#C3A6D6; --is-e:#9560B4; --is-f:#57277A;
     --sev-critico:#B3261E; --sev-limitato:#8F5600;
@@ -356,7 +356,9 @@ const TEMI = ['mediterraneo','appennino'];
     --bg:#E6F5E9; --surface:#FFFFFF; --sunken:#EEF8EF; --line:#C6E3CC; --line-strong:#6C9C7A;
     --ink:#08301C; --ink2:#3B604A; --accent:#007A3E; --accent-soft:#D3F2DC;
     --brand:#007A3E; --brand-ink2:#D0F5DC; --brand-line:#4FAE7B;
-    --sev-ok:#3B604A; --sev-nd:#3B604A;
+    --st-si:#005C2E; --st-conf:#3D8BFF; --st-no:#F4511E; --st-1420:#8A8F8C;
+    --map-region:#4F7A62; --sea:#A9E0EE;
+    --map-hover:#08301C; --map-comune:#08301C; --sev-ok:#3B604A; --sev-nd:#3B604A;
   }
   *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
   html { scrollbar-color:var(--line-strong) transparent; }
@@ -502,7 +504,8 @@ const TEMI = ['mediterraneo','appennino'];
 
   /* Leaflet */
   /* Tile sovrapposte di 1px: evita le giunture agli zoom frazionari */
-  .leaflet-container img.leaflet-tile { width:257px !important; height:257px !important; mix-blend-mode:normal; }
+  .leaflet-container img.leaflet-tile { width:257px !important; height:257px !important; mix-blend-mode:normal; filter:url(#mappa-mediterraneo); }
+  [data-theme="appennino"] .leaflet-container img.leaflet-tile { filter:url(#mappa-appennino); }
   #map { background:var(--sea); }
   .leaflet-container { font-family:inherit; font-size:.8125rem; }
   .leaflet-bar { border:1px solid var(--line-strong) !important; border-radius:6px; overflow:hidden; box-shadow:none !important; }
@@ -585,6 +588,7 @@ const TEMI = ['mediterraneo','appennino'];
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+FILTRI_MAPPA_PLACEHOLDER
 </defs></svg>
 <header>
   <div class="logo">
@@ -786,12 +790,13 @@ new ResizeObserver(() => {
   map.invalidateSize({animate:false});
   if (_vistaIniziale) vistaItalia();
 }).observe(map.getContainer());
-// Basemap satellitare Esri, senza chiave (CARTO da settembre 2026 la richiede).
-// Copertura verificata fino a z=19 su comuni montani e isole.
-const TILE_URL = 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+// Basemap Esri Canvas: CARTO da settembre 2026 serve tile con filigrana
+// "API KEY REQUIRED". Esri non richiede chiave, ma i suoi tile si fermano a
+// z=16 (oltre restituisce un segnaposto di 2.521 byte), quindi maxNativeZoom.
+const TILE_URL = 'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}';
 let tileLayer = L.tileLayer(TILE_URL, {
-  attribution:'Tiles &copy; Esri &mdash; Esri, Vantor, Earthstar Geographics, GIS User Community',
-  maxZoom:19
+  attribution:'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+  maxZoom:19, maxNativeZoom:16
 }).addTo(map);
 
 function normalizeReg(r) {
@@ -836,8 +841,6 @@ const COMUNI_GEO = COMUNI_GEO_PLACEHOLDER;
 const SLL_GEO    = SLL_GEOJSON_PLACEHOLDER;
 const ACC_DATA   = ACC_DATA_PLACEHOLDER;
 let snaiLayer   = null;
-// L'area aperta ha il riempimento leggero, cosi' si vede il satellite sotto.
-let _areaAperta = null;
 let comuniLayer = null;
 let sllLayer    = null;
 let _showSNAI   = true;
@@ -883,7 +886,7 @@ function buildSLLLayer() {
   sllLayer = L.geoJSON({type:'FeatureCollection', features}, {
     style: f => {
       const c = sllClassColor(f.properties.cod_classe);
-      return {fillColor:c, fillOpacity:0.55, color:C('--map-edge'), weight:0.8, dashArray:null, opacity:0.8};
+      return {fillColor:c, fillOpacity:0.2, color:c, weight:1.3, dashArray:'4,4', opacity:0.9};
     },
     onEachFeature(f, layer) {
       const p = f.properties;
@@ -900,7 +903,8 @@ function buildSLLLayer() {
       );
       layer.on('click', () => showSLLDetail(p));
       layer.on('mouseover', e => {
-        e.target.setStyle({fillOpacity:0.8, weight:2, opacity:1});
+        const c = sllClassColor(e.target.feature.properties.cod_classe);
+        e.target.setStyle({fillOpacity:0.35, weight:2, dashArray:null, opacity:1, color:c});
         e.target.bringToFront();
       });
       layer.on('mouseout', e => { sllLayer.resetStyle(e.target); });
@@ -1052,8 +1056,8 @@ function buildPolygons(aree) {
     style: f => {
       const st = f.properties.status, c = col[st] || col['1420'];
       return st === '1420'
-        ? {fillColor:c, fillOpacity:f.properties.area === _areaAperta ? 0.25 : 0.9, color:edge, weight:1.4, dashArray:'4,3', opacity:1}
-        : {fillColor:c, fillOpacity:f.properties.area === _areaAperta ? 0.25 : 0.9, color:edge, weight:0.9, dashArray:null, opacity:1};
+        ? {fillColor:c, fillOpacity:0.45, color:c, weight:1.6, dashArray:'4,3', opacity:1}
+        : {fillColor:c, fillOpacity:0.9, color:edge, weight:0.9, dashArray:null, opacity:1};
     },
     onEachFeature(f, layer) {
       layer.on('click', () => { showArea(f.properties.area); });
@@ -1068,13 +1072,8 @@ buildPolygons(AREE);
 // Stato navigazione: stack di contesti {level, reg, fin, q, area}
 let _navStack = [];
 
-function evidenziaArea(area) {
-  _areaAperta = area;
-  if (snaiLayer) snaiLayer.resetStyle();
-}
 function clearComuniLayer() {
   if (comuniLayer) { map.removeLayer(comuniLayer); comuniLayer = null; }
-  evidenziaArea(null);
 }
 
 function showLegend() {
@@ -1212,7 +1211,6 @@ function showArea(areaName) {
         });
       }
     }).addTo(map);
-    evidenziaArea(areaName);
     const bounds = comuniLayer.getBounds();
     // Il popup richiede spazio sopra l'area: su mappa bassa si omette (i dati sono nel pannello).
     const alta = map.getSize().y >= 420;
@@ -1413,6 +1411,7 @@ let tableOpen=false;
 function toggleTable(){tableOpen=!tableOpen;document.getElementById('tableContent').style.display=tableOpen?'block':'none';document.getElementById('tableToggle').setAttribute('aria-expanded',tableOpen);map.invalidateSize();}
 
 // ── TEMA ──────────────────────────────────────────────────────────────────────
+// Lo sfondo della mappa e' in scala di grigi: lo colora il filtro SVG del tema (CSS).
 function cambiaTema(t) {
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('snai-theme', t); } catch(e) {}
@@ -1426,6 +1425,26 @@ document.getElementById('selTema').value = document.documentElement.dataset.them
 </script>
 </body>
 </html>"""
+
+# ── Filtri SVG: colorano i tile grigi di Esri con mare e terra di ogni tema ─────
+def filtro_mappa(tema, ink, label, sea, land):
+    # luminosita' del tile grigio -> colore (nei tile chiari Esri il mare e' ~.82, la terra ~.93)
+    punti = [(0, ink), (.55, label), (.815, sea), (.85, sea), (.92, land), (1, '#FFFFFF')]
+    canali = ''
+    for nome, i in (('R', 1), ('G', 3), ('B', 5)):
+        p = [(l, int(c[i:i+2], 16) / 255) for l, c in punti]
+        v = []
+        for x in (n / 50 for n in range(51)):
+            (l0, c0), (l1, c1) = next((a, b) for a, b in zip(p, p[1:]) if a[0] <= x <= b[0])
+            v.append(f'{c0 + (c1 - c0) * (x - l0) / (l1 - l0):.3f}')
+        canali += f'<feFunc{nome} type="table" tableValues="{" ".join(v)}"/>'
+    grigio = '.3 .59 .11 0 0 ' * 3
+    return (f'  <filter id="mappa-{tema}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="{grigio}0 0 0 1 0"/>'
+            f'<feComponentTransfer>{canali}</feComponentTransfer></filter>')
+
+HTML = HTML.replace('FILTRI_MAPPA_PLACEHOLDER', '\n'.join([
+    filtro_mappa('mediterraneo', '#0B1B4D', '#5A6EA8', '#BCD8FF', '#F9FBFF'),
+    filtro_mappa('appennino',    '#08301C', '#4F7A62', '#A9E0EE', '#F5FBEA')]))
 
 # ── Librerie incorporate (Leaflet 1.9.4, Chart.js 4.4.0 in assets/vendor) ──────
 for segnaposto, nome in (('LEAFLET_CSS', 'leaflet.css'), ('LEAFLET_JS', 'leaflet.js'), ('CHART_JS', 'chart.umd.min.js')):
