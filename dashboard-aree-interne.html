@@ -6,7 +6,7 @@
 <title>Dashboard Aree Interne SNAI</title>
 <script>
 // Prima del disegno, cosi' la pagina non lampeggia con un altro tema
-const TEMI = ['mediterraneo','appennino','tramonto'];
+const TEMI = ['mediterraneo','appennino'];
 { let t = null; try { t = localStorage.getItem('snai-theme'); } catch(e) {}
   if (TEMI.includes(t)) document.documentElement.dataset.theme = t; }
 </script>
@@ -709,9 +709,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
     --bg:#E4ECFF; --surface:#FFFFFF; --sunken:#EEF3FF; --line:#CBD7F5; --line-strong:#7C8FC4;
     --ink:#0B1B4D; --ink2:#44537F; --accent:#1238D6; --accent-soft:#DCE5FF;
     --brand:#1238D6; --brand-ink2:#D3DEFF; --brand-line:#5E7BEE;
-    --st-si:#006B40; --st-conf:#3D8BFF; --st-no:#F26419; --st-1420:#8C8F99;
-    --map-region:#5A6EA8; --sea:#BCD8FF;
-    --map-hover:#0B1B4D; --map-comune:#0B1B4D; --sev-ok:#44537F; --sev-nd:#44537F;
+    --st-si:#00AD6B; --st-conf:#2A6FF0; --st-no:#F4511E; --st-1420:#7F838C;
+    --map-region:#FFFFFF; --map-hover:#FFFFFF; --map-comune:#FFFFFF; --sea:#0E2C3B;
+    --sev-ok:#44537F; --sev-nd:#44537F;
     --brand-ink:#FFFFFF; --map-edge:#FFFFFF;
     --is-c:#D9D2E3; --is-d:#C3A6D6; --is-e:#9560B4; --is-f:#57277A;
     --sev-critico:#B3261E; --sev-limitato:#8F5600;
@@ -724,17 +724,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     --bg:#E6F5E9; --surface:#FFFFFF; --sunken:#EEF8EF; --line:#C6E3CC; --line-strong:#6C9C7A;
     --ink:#08301C; --ink2:#3B604A; --accent:#007A3E; --accent-soft:#D3F2DC;
     --brand:#007A3E; --brand-ink2:#D0F5DC; --brand-line:#4FAE7B;
-    --st-si:#005C2E; --st-conf:#3D8BFF; --st-no:#F4511E; --st-1420:#8A8F8C;
-    --map-region:#4F7A62; --sea:#A9E0EE;
-    --map-hover:#08301C; --map-comune:#08301C; --sev-ok:#3B604A; --sev-nd:#3B604A;
-  }
-  :root[data-theme="tramonto"] {
-    --bg:#FBE9F1; --surface:#FFFFFF; --sunken:#FDF1F6; --line:#EFCFDF; --line-strong:#A9789A;
-    --ink:#35093F; --ink2:#6B4470; --accent:#A3126F; --accent-soft:#FBDCEB;
-    --brand:#7A1FA2; --brand-ink2:#F3D9FF; --brand-line:#B06CD0;
-    --st-si:#006046; --st-conf:#4F86FF; --st-no:#EE5A10; --st-1420:#918296;
-    --map-region:#7B5E8C; --sea:#D5D0FF;
-    --map-hover:#35093F; --map-comune:#35093F; --sev-ok:#6B4470; --sev-nd:#6B4470;
+    --sev-ok:#3B604A; --sev-nd:#3B604A;
   }
   *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
   html { scrollbar-color:var(--line-strong) transparent; }
@@ -880,9 +870,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
   /* Leaflet */
   /* Tile sovrapposte di 1px: evita le giunture agli zoom frazionari */
-  .leaflet-container img.leaflet-tile { width:257px !important; height:257px !important; mix-blend-mode:normal; filter:url(#mappa-mediterraneo); }
-  [data-theme="appennino"] .leaflet-container img.leaflet-tile { filter:url(#mappa-appennino); }
-  [data-theme="tramonto"] .leaflet-container img.leaflet-tile { filter:url(#mappa-tramonto); }
+  .leaflet-container img.leaflet-tile { width:257px !important; height:257px !important; mix-blend-mode:normal; }
   #map { background:var(--sea); }
   .leaflet-container { font-family:inherit; font-size:.8125rem; }
   .leaflet-bar { border:1px solid var(--line-strong) !important; border-radius:6px; overflow:hidden; box-shadow:none !important; }
@@ -965,9 +953,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
-  <filter id="mappa-mediterraneo" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".3 .59 .11 0 0 .3 .59 .11 0 0 .3 .59 .11 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="table" tableValues="0.043 0.054 0.066 0.077 0.088 0.099 0.111 0.122 0.133 0.145 0.156 0.167 0.178 0.190 0.201 0.212 0.223 0.235 0.246 0.257 0.268 0.280 0.291 0.302 0.314 0.325 0.336 0.347 0.367 0.396 0.425 0.454 0.483 0.512 0.541 0.570 0.599 0.628 0.657 0.686 0.716 0.737 0.737 0.771 0.840 0.908 0.976 0.982 0.988 0.994 1.000"/><feFuncG type="table" tableValues="0.106 0.118 0.130 0.141 0.153 0.165 0.177 0.189 0.201 0.212 0.224 0.236 0.248 0.260 0.272 0.283 0.295 0.307 0.319 0.331 0.343 0.354 0.366 0.378 0.390 0.402 0.414 0.425 0.447 0.478 0.510 0.541 0.573 0.604 0.635 0.667 0.698 0.729 0.761 0.792 0.824 0.847 0.847 0.867 0.906 0.945 0.984 0.988 0.992 0.996 1.000"/><feFuncB type="table" tableValues="0.302 0.315 0.328 0.341 0.354 0.367 0.380 0.393 0.406 0.419 0.432 0.445 0.458 0.471 0.484 0.497 0.510 0.523 0.536 0.549 0.561 0.574 0.587 0.600 0.613 0.626 0.639 0.652 0.672 0.697 0.723 0.749 0.775 0.800 0.826 0.852 0.878 0.903 0.929 0.955 0.981 1.000 1.000 1.000 1.000 1.000 1.000 1.000 1.000 1.000 1.000"/></feComponentTransfer></filter>
-  <filter id="mappa-appennino" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".3 .59 .11 0 0 .3 .59 .11 0 0 .3 .59 .11 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="table" tableValues="0.031 0.041 0.052 0.062 0.072 0.082 0.092 0.102 0.112 0.122 0.133 0.143 0.153 0.163 0.173 0.183 0.193 0.203 0.214 0.224 0.234 0.244 0.254 0.264 0.274 0.284 0.295 0.305 0.323 0.350 0.376 0.403 0.430 0.456 0.483 0.510 0.536 0.563 0.589 0.616 0.643 0.663 0.663 0.705 0.790 0.876 0.961 0.971 0.980 0.990 1.000"/><feFuncG type="table" tableValues="0.188 0.199 0.209 0.220 0.230 0.241 0.252 0.262 0.273 0.283 0.294 0.304 0.315 0.325 0.336 0.347 0.357 0.368 0.378 0.389 0.399 0.410 0.420 0.431 0.441 0.452 0.463 0.473 0.494 0.524 0.554 0.584 0.614 0.644 0.675 0.705 0.735 0.765 0.795 0.826 0.856 0.878 0.878 0.894 0.924 0.954 0.984 0.988 0.992 0.996 1.000"/><feFuncB type="table" tableValues="0.110 0.120 0.130 0.140 0.150 0.160 0.170 0.180 0.190 0.200 0.210 0.220 0.230 0.240 0.250 0.260 0.270 0.280 0.289 0.299 0.309 0.319 0.329 0.339 0.349 0.359 0.369 0.379 0.405 0.446 0.488 0.529 0.571 0.612 0.654 0.695 0.737 0.778 0.819 0.861 0.902 0.933 0.933 0.931 0.927 0.922 0.918 0.938 0.959 0.979 1.000"/></feComponentTransfer></filter>
-  <filter id="mappa-tramonto" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".3 .59 .11 0 0 .3 .59 .11 0 0 .3 .59 .11 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="table" tableValues="0.208 0.218 0.228 0.238 0.248 0.258 0.268 0.278 0.288 0.298 0.308 0.318 0.328 0.338 0.348 0.358 0.368 0.378 0.388 0.398 0.407 0.417 0.427 0.437 0.447 0.457 0.467 0.477 0.496 0.522 0.549 0.576 0.602 0.629 0.655 0.682 0.709 0.735 0.762 0.789 0.815 0.835 0.835 0.859 0.906 0.953 1.000 1.000 1.000 1.000 1.000"/><feFuncG type="table" tableValues="0.035 0.047 0.060 0.072 0.084 0.096 0.108 0.120 0.132 0.144 0.157 0.169 0.181 0.193 0.205 0.217 0.229 0.241 0.253 0.266 0.278 0.290 0.302 0.314 0.326 0.338 0.350 0.363 0.385 0.419 0.453 0.487 0.520 0.554 0.588 0.622 0.655 0.689 0.723 0.757 0.790 0.816 0.816 0.839 0.885 0.931 0.976 0.982 0.988 0.994 1.000"/><feFuncB type="table" tableValues="0.247 0.258 0.269 0.280 0.291 0.302 0.313 0.324 0.335 0.346 0.357 0.368 0.379 0.390 0.401 0.412 0.423 0.434 0.445 0.456 0.467 0.478 0.489 0.500 0.511 0.522 0.533 0.544 0.566 0.600 0.634 0.668 0.702 0.736 0.770 0.804 0.838 0.872 0.906 0.940 0.974 1.000 1.000 0.994 0.982 0.969 0.957 0.968 0.978 0.989 1.000"/></feComponentTransfer></filter>
 </defs></svg>
 <header>
   <div class="logo">
@@ -978,7 +963,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
     <select id="selTema" aria-label="Tema dei colori" onchange="cambiaTema(this.value)">
       <option value="mediterraneo">Mediterraneo</option>
       <option value="appennino">Appennino</option>
-      <option value="tramonto">Tramonto</option>
     </select></label>
   <button type="button" onclick="document.getElementById('infoModal').showModal()" aria-label="Note metodologiche"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg><span class="txt">Note metodologiche</span></button>
 </header>
@@ -1299,13 +1283,12 @@ new ResizeObserver(() => {
   map.invalidateSize({animate:false});
   if (_vistaIniziale) vistaItalia();
 }).observe(map.getContainer());
-// Basemap Esri Canvas: CARTO da settembre 2026 serve tile con filigrana
-// "API KEY REQUIRED". Esri non richiede chiave, ma i suoi tile si fermano a
-// z=16 (oltre restituisce un segnaposto di 2.521 byte), quindi maxNativeZoom.
-const TILE_URL = 'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+// Basemap satellitare Esri, senza chiave (CARTO da settembre 2026 la richiede).
+// Copertura verificata fino a z=19 su comuni montani e isole.
+const TILE_URL = 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 let tileLayer = L.tileLayer(TILE_URL, {
-  attribution:'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
-  maxZoom:19, maxNativeZoom:16
+  attribution:'Tiles &copy; Esri &mdash; Esri, Vantor, Earthstar Geographics, GIS User Community',
+  maxZoom:19
 }).addTo(map);
 
 function normalizeReg(r) {
@@ -22548,6 +22531,8 @@ const ACC_DATA   = {
  }
 };
 let snaiLayer   = null;
+// L'area aperta ha il riempimento leggero, cosi' si vede il satellite sotto.
+let _areaAperta = null;
 let comuniLayer = null;
 let sllLayer    = null;
 let _showSNAI   = true;
@@ -22593,7 +22578,7 @@ function buildSLLLayer() {
   sllLayer = L.geoJSON({type:'FeatureCollection', features}, {
     style: f => {
       const c = sllClassColor(f.properties.cod_classe);
-      return {fillColor:c, fillOpacity:0.2, color:c, weight:1.3, dashArray:'4,4', opacity:0.9};
+      return {fillColor:c, fillOpacity:0.55, color:C('--map-edge'), weight:0.8, dashArray:null, opacity:0.8};
     },
     onEachFeature(f, layer) {
       const p = f.properties;
@@ -22610,8 +22595,7 @@ function buildSLLLayer() {
       );
       layer.on('click', () => showSLLDetail(p));
       layer.on('mouseover', e => {
-        const c = sllClassColor(e.target.feature.properties.cod_classe);
-        e.target.setStyle({fillOpacity:0.35, weight:2, dashArray:null, opacity:1, color:c});
+        e.target.setStyle({fillOpacity:0.8, weight:2, opacity:1});
         e.target.bringToFront();
       });
       layer.on('mouseout', e => { sllLayer.resetStyle(e.target); });
@@ -22763,8 +22747,8 @@ function buildPolygons(aree) {
     style: f => {
       const st = f.properties.status, c = col[st] || col['1420'];
       return st === '1420'
-        ? {fillColor:c, fillOpacity:0.45, color:c, weight:1.6, dashArray:'4,3', opacity:1}
-        : {fillColor:c, fillOpacity:0.9, color:edge, weight:0.9, dashArray:null, opacity:1};
+        ? {fillColor:c, fillOpacity:f.properties.area === _areaAperta ? 0.25 : 0.9, color:edge, weight:1.4, dashArray:'4,3', opacity:1}
+        : {fillColor:c, fillOpacity:f.properties.area === _areaAperta ? 0.25 : 0.9, color:edge, weight:0.9, dashArray:null, opacity:1};
     },
     onEachFeature(f, layer) {
       layer.on('click', () => { showArea(f.properties.area); });
@@ -22779,8 +22763,13 @@ buildPolygons(AREE);
 // Stato navigazione: stack di contesti {level, reg, fin, q, area}
 let _navStack = [];
 
+function evidenziaArea(area) {
+  _areaAperta = area;
+  if (snaiLayer) snaiLayer.resetStyle();
+}
 function clearComuniLayer() {
   if (comuniLayer) { map.removeLayer(comuniLayer); comuniLayer = null; }
+  evidenziaArea(null);
 }
 
 function showLegend() {
@@ -22918,6 +22907,7 @@ function showArea(areaName) {
         });
       }
     }).addTo(map);
+    evidenziaArea(areaName);
     const bounds = comuniLayer.getBounds();
     // Il popup richiede spazio sopra l'area: su mappa bassa si omette (i dati sono nel pannello).
     const alta = map.getSize().y >= 420;
@@ -23043,7 +23033,7 @@ const chartRegioni=new Chart(document.getElementById('chartRegioni'),{type:'bar'
 },options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
   interaction:{mode:'index',axis:'y',intersect:false},
   plugins:{legend:{display:false},tooltip:{filter:i=>i.raw>0}},
-  scales:{x:{stacked:true,ticks:{precision:0},border:{display:false}},y:{stacked:true,ticks:{autoSkip:false},grid:{display:false}}}}});
+  scales:{x:{stacked:true,max:12,ticks:{stepSize:3},border:{display:false}},y:{stacked:true,ticks:{autoSkip:false},grid:{display:false}}}}});
 
 const chartCicli=new Chart(document.getElementById('chartCicli'),{type:'bar',data:{
   labels:[['Finanziate','21-27'],['Confermate','14-20'],['Non','finanziate']],
@@ -23118,7 +23108,6 @@ let tableOpen=false;
 function toggleTable(){tableOpen=!tableOpen;document.getElementById('tableContent').style.display=tableOpen?'block':'none';document.getElementById('tableToggle').setAttribute('aria-expanded',tableOpen);map.invalidateSize();}
 
 // ── TEMA ──────────────────────────────────────────────────────────────────────
-// Lo sfondo della mappa e' in scala di grigi: lo colora il filtro SVG del tema (CSS).
 function cambiaTema(t) {
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('snai-theme', t); } catch(e) {}
