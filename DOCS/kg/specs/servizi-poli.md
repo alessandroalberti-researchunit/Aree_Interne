@@ -2,7 +2,7 @@
 type: spec
 date: 2026-12-27
 updated: 2026-12-27
-status: active
+status: closed
 version: 0.1.0
 ---
 
