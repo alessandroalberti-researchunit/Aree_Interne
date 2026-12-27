@@ -249,10 +249,10 @@ def scuole():
         print(f'Controprova: {len(dist)} ritrovate senza codice, entro 300 m {100 * sum(x < 300 for x in dist) / len(dist):.1f}%')
     com_tot, com_ok = {s['com'] for s in corsi}, {s['com'] for s in trovate}
     print(f'Comuni con scuole superiori {len(com_tot)}, con almeno una posizione {len(com_ok)}')
-    punti = defaultdict(set)
+    punti = defaultdict(list)
     for s in trovate:
         l = esito[s['cod']][0]
-        punti[(round(l['lat'], 4), round(l['lon'], 4), l['nome'] or s['nome'])].add(s['tipo'])
+        punti[(round(l['lat'], 4), round(l['lon'], 4), l['nome'] or s['nome'])].append(s['tipo'])
     # Le altre restano attribuite al comune, senza una posizione: [codice ISTAT, tipi, numero].
     istat, resto = dict(zip(CONFINI.com_catasto_code, CONFINI.com_istat_code)), defaultdict(list)
     for s in corsi:
@@ -262,7 +262,7 @@ def scuole():
           {s['com'] for s in corsi if s['com'] not in istat})
     print(f'Punti {len(punti)}')
     scrivi('scuole.json', {
-        'punti': sorted([a, b, n, sorted(t)] for (a, b, n), t in punti.items()),
+        'punti': sorted([a, b, n, sorted(set(t)), len(t)] for (a, b, n), t in punti.items()),
         'comuni': sorted([pc, sorted(set(t)), len(t)] for pc, t in resto.items()),
         'conteggi': {'tutte': len(corsi), 'posizione': len(trovate)}})
 

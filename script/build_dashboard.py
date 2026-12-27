@@ -518,6 +518,8 @@ const TEMI = ['mediterraneo','appennino'];
   .servizio { width:max-content; max-width:min(240px,40vw); white-space:normal; }
   .su-servizio .leaflet-tooltip:not(.etichetta) { display:none; }
   .chiave div { display:flex; align-items:center; gap:8px; }
+  .chiave .barra { height:12px; margin:5px 0 3px; border:1px solid var(--line-strong); border-radius:3px; }
+  .chiave .estremi { justify-content:space-between; gap:18px; }
   .chiave svg { flex:none; }
   .chiave p { margin:4px 0 0; color:var(--ink2); }
   .nome.citta { font-size:13px; font-weight:700; }
@@ -701,7 +703,7 @@ FILTRI_MAPPA_PLACEHOLDER
       <li><strong>ISTAT — Mappa Aree Interne 2020</strong>: classificazione comune per comune (polo, cintura, intermedio, periferico, ultraperiferico)</li>
       <li><strong>openpolis/geojson-italy</strong>: confini comunali vettoriali (~30 MB, 7.896 comuni italiani)</li>
       <li><strong>OpenStreetMap</strong> (licenza ODbL): tracciati ferroviari non dismessi, stazioni e fermate. Alcune linee possono non avere un servizio passeggeri regolare. Non è indicata la classe Silver richiesta per un polo, perché RFI ha adottato una classificazione diversa</li>
-      <li><strong>Ministero dell'Istruzione</strong> (CC BY 4.0): anagrafe delle scuole 2026/27, statali e paritarie, SCUOLE_TUTTE indirizzi di studio di scuola secondaria superiore (esclusi corsi serali e sezioni in carceri e ospedali). SCUOLE_POS hanno una posizione, ricavata da OpenStreetMap con codice, indirizzo o nome; le altre sono attribuite al solo comune. Da lontano la mappa colora le zone con una scuola superiore entro 10 km in linea d'aria, sfumando negli ultimi 3 km; per le scuole senza posizione la distanza parte dal centro del comune</li>
+      <li><strong>Ministero dell'Istruzione</strong> (CC BY 4.0): anagrafe delle scuole 2026/27, statali e paritarie, SCUOLE_TUTTE indirizzi di studio di scuola secondaria superiore (esclusi corsi serali e sezioni in carceri e ospedali). SCUOLE_POS hanno una posizione, ricavata da OpenStreetMap con codice, indirizzo o nome; le altre sono attribuite al solo comune. Da lontano una heatmap somma gli indirizzi di studio entro 15 km in linea d'aria, ognuno con un peso che cala con la distanza (scala logaritmica); per le scuole senza posizione la distanza parte dal centro del comune</li>
     </ul>
 
     <h3>Elaborazione dati</h3>
@@ -911,9 +913,14 @@ let lineeFerrovie = null, _punti = [], _etichettaServizio = '';
 const _centri = new Map(NOMI.map(n => [n[0], n]));
 const elencoTipi = t => t.map(i => TIPI_SCUOLA[i]).join(', ');
 
-// Da lontano, al posto dei punti: quanto e' vicina la scuola superiore piu' prossima. Conta la
-// distanza e non il numero di scuole, che ripeterebbe solo la densita' di popolazione.
-const RAGGIO_KM = 10, CELLA = 3;
+// Da lontano, al posto dei punti, una heatmap: ogni indirizzo di studio vale 1 dove si trova e
+// scende a 0 a 15 km; i valori si sommano. Scala logaritmica, uguale a ogni zoom.
+const RAGGIO_KM = 15, MASSIMO = 40;
+const SCALA_SCUOLE = [[0, [255,240,165,0]], [.1, [255,232,130,165]], [.3, [253,180,70,195]], [.5, [238,90,60,205]], [.7, [190,28,110,215]], [1, [66,12,92,225]]];
+const TAVOLOZZA = Array.from({length:256}, (_, i) => {
+  const x = i / 255, k = Math.max(1, SCALA_SCUOLE.findIndex(s => s[0] >= x)), [a, ca] = SCALA_SCUOLE[k - 1], [b, cb] = SCALA_SCUOLE[k];
+  return ca.map((c, j) => Math.round(c + (cb[j] - c) * (x - a) / (b - a)));
+});
 const telaCopertura = L.DomUtil.create('canvas', 'leaflet-zoom-hide', map.getPane('copertura'));
 telaCopertura.style.pointerEvents = 'none';
 let _sedi = null, _italia = null;
@@ -925,21 +932,21 @@ function disegnaCopertura(z) {
     if (snaiLayer) snaiLayer.resetStyle();
   }
   if (!attiva) return;
-  _sedi ??= SCUOLE.punti.map(p => [p[0], p[1]]).concat(SCUOLE.comuni.filter(c => _centri.has(c[0])).map(c => _centri.get(c[0]).slice(2, 4)));
-  const dim = map.getSize(), w = Math.ceil(dim.x / CELLA), h = Math.ceil(dim.y / CELLA), dist = new Float32Array(w * h).fill(1);
-  for (const [lat, lng] of _sedi) {
+  _sedi ??= SCUOLE.punti.map(p => [p[0], p[1], p[4]]).concat(SCUOLE.comuni.filter(c => _centri.has(c[0])).map(c => [..._centri.get(c[0]).slice(2, 4), c[2]]));
+  const CELLA = z < 7 ? 2 : 4, dim = map.getSize(), w = Math.ceil(dim.x / CELLA) + 1, h = Math.ceil(dim.y / CELLA) + 1, somma = new Float32Array(w * h);
+  for (const [lat, lng, n] of _sedi) {
     const p = map.latLngToContainerPoint([lat, lng]), x = p.x / CELLA, y = p.y / CELLA;
     const R = RAGGIO_KM * 1000 / (40075016.7 * Math.cos(lat * Math.PI / 180) / (256 * 2 ** z)) / CELLA;
     for (let j = Math.max(0, Math.ceil(y - R)); j <= Math.min(h - 1, y + R); j++)
       for (let i = Math.max(0, Math.ceil(x - R)); i <= Math.min(w - 1, x + R); i++) {
-        const d = Math.hypot(i - x, j - y) / R;
-        if (d < dist[j * w + i]) dist[j * w + i] = d;
+        const d = Math.sqrt((i - x) ** 2 + (j - y) ** 2) / R;
+        if (d < 1) somma[j * w + i] += n * (1 - d) ** 2;
       }
   }
-  const griglia = document.createElement('canvas'), [cr, cg, cb] = [1, 3, 5].map(i => parseInt(COL_SCUOLE.slice(i, i + 2), 16));
+  const griglia = document.createElement('canvas'), pieno = Math.log1p(4 * MASSIMO);
   griglia.width = w; griglia.height = h;
   const gg = griglia.getContext('2d'), img = gg.createImageData(w, h);
-  dist.forEach((d, i) => img.data.set([cr, cg, cb, 130 * Math.min(1, (1 - d) / .3)], i * 4));
+  somma.forEach((v, i) => img.data.set(TAVOLOZZA[Math.min(255, Math.round(255 * Math.log1p(4 * v) / pieno))], i * 4));
   gg.putImageData(img, 0, 0);
   L.DomUtil.setPosition(t, map.containerPointToLayerPoint([0, 0]));
   t.width = dim.x; t.height = dim.y;
@@ -1014,8 +1021,9 @@ function aggiornaChiave(z) {
     + (z >= ZOOM_STAZIONI ? `<div>${segno(`<circle cx="9" cy="7" r="4" fill="#fff" stroke="${COL_FERROVIE}" stroke-width="2"/>`)}Stazione${z >= ZOOM_FERMATE ? ' (piccola: fermata)' : ''}</div>` : '<p>Avvicinati per vedere le stazioni.</p>');
   if (_servizi.scuole) h += z >= ZOOM_SCUOLE
     ? `<div>${q(COL_SCUOLE, COL_SCUOLE)}Scuola superiore</div><div>${q('#fff', COL_SCUOLE)}Scuole nel comune, posizione non nota</div>`
-    : `<div>${segno(`<rect x="1" y="2" width="16" height="10" fill="${COL_SCUOLE}82" stroke="${COL_SCUOLE}"/>`)}Scuola superiore entro ${RAGGIO_KM} km</div>
-       <div>${segno('<rect x="1" y="2" width="16" height="10" fill="#fff" stroke="#7a86a8"/>')}Zona scoperta</div><p>In linea d'aria. Avvicinati per vedere le scuole.</p>`;
+    : `<div>Scuole superiori vicine</div>
+       <div class="barra" style="background:linear-gradient(90deg,${SCALA_SCUOLE.map(([x, c]) => `rgba(${c.slice(0, 3)},${c[3] / 255}) ${x * 100}%`)})"></div>
+       <div class="estremi"><span>nessuna entro ${RAGGIO_KM} km</span><span>molte e vicine</span></div><p>Avvicinati per vedere le singole scuole.</p>`;
   d.innerHTML = h;
   d.hidden = !h;
 }
@@ -1298,7 +1306,7 @@ function buildPolygons(aree) {
     style: f => {
       const st = f.properties.status, c = col[st] || col['1420'];
       const spenta = _areaSel && f.properties.area !== _areaSel;
-      if (_copertura) return {fillColor:c, fillOpacity:spenta ? 0 : 0.12, color:c, weight:2.2, dashArray:st === '1420' ? '4,3' : null, opacity:spenta ? 0.5 : 1};
+      if (_copertura) return {fillColor:c, fillOpacity:0, color:c, weight:2.2, dashArray:st === '1420' ? '4,3' : null, opacity:spenta ? 0.5 : 1};
       return st === '1420'
         ? {fillColor:c, fillOpacity:spenta ? 0.2 : 0.45, color:c, weight:1.6, dashArray:'4,3', opacity:1}
         : {fillColor:c, fillOpacity:spenta ? 0.4 : 0.9, color:edge, weight:0.9, dashArray:null, opacity:1};
@@ -1309,7 +1317,7 @@ function buildPolygons(aree) {
       layer.on('dblclick', L.DomEvent.stopPropagation);
       layer.on('mouseover', e => {
         if (_areaSel) return;
-        e.target.setStyle({fillOpacity:_copertura ? 0.35 : 1,weight:_copertura ? 3.2 : 2,color:hov}); e.target.bringToFront();
+        e.target.setStyle({fillOpacity:_copertura ? 0.25 : 1,weight:_copertura ? 3.2 : 2,color:hov}); e.target.bringToFront();
       });
       layer.on('mouseover mousemove', e => { if (!_areaSel) mostraEtichetta(areaTooltipHTML(area, status), e); });
       layer.on('mouseout', e => { nascondiEtichetta(); if (snaiLayer) snaiLayer.resetStyle(e.target); });
