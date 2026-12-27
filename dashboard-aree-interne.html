@@ -22872,13 +22872,13 @@ function showArea(areaName) {
   const cfComune = CAPOFILA_COMUNE[areaName];
   const comuni = COMUNI_BY_AREA[areaName] || [];
   const comuniMap = {};
-  comuni.forEach(c => { comuniMap[c.n] = c; });
+  comuni.forEach(c => { comuniMap[c.pc] = c; });
 
   if (areaFeatures.length > 0) {
     comuniLayer = L.geoJSON({type:'FeatureCollection', features: areaFeatures}, {
       style: comuneStyle,
       onEachFeature(f, layer) {
-        const c = comuniMap[f.properties.comune] || {n: f.properties.comune};
+        const c = comuniMap[f.properties.procom] || {n: f.properties.comune};
         const isCf = cfComune && f.properties.comune === cfComune;
         layer.bindTooltip(() => comuneTooltipHTML(c, areaName),
           {sticky:true, opacity:1, className:'comune-tooltip'});
