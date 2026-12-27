@@ -312,9 +312,9 @@ HTML = r"""<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dashboard Aree Interne SNAI</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>LEAFLET_CSS_PLACEHOLDER</style>
+<script>LEAFLET_JS_PLACEHOLDER</script>
+<script>CHART_JS_PLACEHOLDER</script>
 <style>
   FONT_CSS_PLACEHOLDER
   :root {
@@ -754,6 +754,17 @@ function statusBadge(s) { return `<span class="badge">${statusSwatch(s)}${status
 const map = L.map('map', {zoomSnap:0.5});
 const vistaItalia = () => map.fitBounds([[36.5,6.6],[47.1,18.6]], {animate:false});
 vistaItalia();
+// Se la pagina parte senza dimensioni (scheda in secondo piano) l'inquadratura e'
+// sbagliata: si ricalcola a ogni ridimensionamento finche' l'utente non muove la mappa.
+let _vistaIniziale = true;
+['pointerdown','wheel','keydown'].forEach(t =>
+  map.getContainer().addEventListener(t, () => { _vistaIniziale = false; }, {capture:true, passive:true}));
+new ResizeObserver(() => {
+  const el = map.getContainer();
+  if (!el.offsetWidth || !el.offsetHeight) return;
+  map.invalidateSize({animate:false});
+  if (_vistaIniziale) vistaItalia();
+}).observe(map.getContainer());
 // Basemap Esri Canvas: CARTO da settembre 2026 serve tile con filigrana
 // "API KEY REQUIRED". Esri non richiede chiave, ma i suoi tile si fermano a
 // z=16 (oltre restituisce un segnaposto di 2.521 byte), quindi maxNativeZoom.
@@ -1146,6 +1157,7 @@ function comuneStyle(f) {
 }
 
 function showArea(areaName) {
+  _vistaIniziale = false;
   map.closePopup();
   clearComuniLayer();
   const areaFeatures = COMUNI_GEO.features.filter(f => f.properties.area === areaName);
@@ -1350,7 +1362,7 @@ function applicaFiltri(){
 function resetFiltri(){
   ['filtroRegione','filtroFin','searchArea','searchComune','filtroSLLClasse'].forEach(id=>{document.getElementById(id).value='';});
   syncStati();
-  buildPolygons(AREE); buildSLLLayer(); renderTable(AREE); map.invalidateSize({animate:false}); vistaItalia();
+  buildPolygons(AREE); buildSLLLayer(); renderTable(AREE); map.invalidateSize({animate:false}); vistaItalia(); _vistaIniziale = true;
   document.getElementById('tableCount').textContent='Elenco: tutte le 128 aree';
   showLegend();
 }
@@ -1393,6 +1405,11 @@ if (localStorage.getItem('snai-theme') === 'dark') toggleTheme();
 </script>
 </body>
 </html>"""
+
+# ── Librerie incorporate (Leaflet 1.9.4, Chart.js 4.4.0 in assets/vendor) ──────
+for segnaposto, nome in (('LEAFLET_CSS', 'leaflet.css'), ('LEAFLET_JS', 'leaflet.js'), ('CHART_JS', 'chart.umd.min.js')):
+    with open(R('assets', 'vendor', nome), encoding='utf-8') as f:
+        HTML = HTML.replace(f'{segnaposto}_PLACEHOLDER', f.read())
 
 # ── Font incorporati (Titillium Web, licenza OFL in assets/fonts) ──────────────
 import base64

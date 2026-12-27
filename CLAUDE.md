@@ -14,7 +14,7 @@ In root sta solo il deliverable web (`dashboard-aree-interne.html` e la landing
 | Cartella | Contenuto |
 |---|---|
 | `script/` | pipeline (`generate_*.py`, `build_dashboard.py`) e `script/diagnostica/` per le verifiche |
-| `assets/` | font Titillium Web e immagini della landing; `italia-snai.svg` si rigenera con `script/generate_landing_map.py` |
+| `assets/` | font Titillium Web, librerie JS incorporate nella dashboard (`vendor/`) e immagini della landing; `italia-snai.svg` si rigenera con `script/generate_landing_map.py` |
 | `geo/` | GeoJSON prodotti: `aree-snai-perimetri`, `comuni-snai-perimetri`, `sll-perimetri` |
 | `DATA/` | dati sorgente, incl. `mcp_accessibilita/`, `sll_2021/`, `nazionali/`, `tavole_istat_2023/` |
 | `DOCS/` | documentazione ufficiale SNAI; `DOCS/progetto/` le note di progetto (`NOTE*.md`) |
