@@ -25,11 +25,11 @@ def path(g, tol, amin):
     return d
 
 out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 {W+4} {H+4}">',
-       '<g fill="#17626A" stroke="#0B4A50" stroke-width="1.6" stroke-linejoin="round">']
+       '<g fill="#3157F0" stroke="#1238D6" stroke-width="1.6" stroke-linejoin="round">']
 out += [f'<path d="{path(g, 1200, 4e6)}"/>' for g in reg.geometry]
 out.append('</g>')
-STILI = {'SI': 'fill="#3FD6AC"', 'CONF': 'fill="#8DB8F5"', 'NO': 'fill="#F28A48"',
-         '1420': 'fill="#B9C6C7" fill-opacity=".45" stroke="#DCE5E5" stroke-dasharray="3 2"'}
+STILI = {'SI': 'fill="#2BE3A0"', 'CONF': 'fill="#A9CBFF"', 'NO': 'fill="#FF9152"',
+         '1420': 'fill="#C9CEDD" fill-opacity=".45" stroke="#E3E8F6" stroke-dasharray="3 2"'}
 for st, stile in STILI.items():
     sub = aree[aree.status == st]
     print(st, len(sub))
